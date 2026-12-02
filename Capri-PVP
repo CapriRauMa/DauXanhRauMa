@@ -4,7 +4,6 @@ local CoreGui = game:GetService("CoreGui")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local VirtualInputManager = game:GetService("VirtualInputManager")
-local VirtualUser = game:GetService("VirtualUser")
 local HttpService = game:GetService("HttpService")
 local Workspace = game:GetService("Workspace")
 local ContentProvider = game:GetService("ContentProvider")
@@ -18,10 +17,16 @@ local LocalPlayer = Players.LocalPlayer
 local CONFIG_FILE = "Capri_Independent_Config.json"
 local LEGACY_CAPRI_FILE = "CapriHub_Combat_V4.json"
 
--- Dọn dẹp GUI nổi và Drawing cũ nếu chạy lại script
+-- Dọn dẹp GUI nổi, bridge, sound container và Drawing cũ nếu chạy lại script
 pcall(function()
     if CoreGui:FindFirstChild("CapriFloatingGui") then
         CoreGui.CapriFloatingGui:Destroy()
+    end
+    if CoreGui:FindFirstChild("CapriHomeProfileBridge") then
+        CoreGui.CapriHomeProfileBridge:Destroy()
+    end
+    if CoreGui:FindFirstChild("CapriSoundContainer") then
+        CoreGui.CapriSoundContainer:Destroy()
     end
 end)
 pcall(function()
@@ -31,6 +36,9 @@ pcall(function()
     end
     if pg and pg:FindFirstChild("CapriLockHotkeyGui") then
         pg.CapriLockHotkeyGui:Destroy()
+    end
+    if pg and pg:FindFirstChild("CapriSoundContainer") then
+        pg.CapriSoundContainer:Destroy()
     end
 end)
 
@@ -67,6 +75,432 @@ if getgenv().CapriRJRESPObjs then
     getgenv().CapriRJRESPObjs = {}
 end
 
+local function normalizeLanguage(val)
+    local s = string.lower(tostring(val or "Vietnamese"))
+    if s == "english" or s == "en" or s == "eng" then
+        return "English"
+    end
+    return "Vietnamese"
+end
+
+-- ==========================================
+-- TỪ ĐIỂN ĐA NGÔN NGỮ (VIETNAMESE / ENGLISH)
+-- ==========================================
+local CapriI18n = {
+    Vietnamese = {
+        LoadWindUIFailed = "[Capri] Không tải được WindUI độc lập.",
+        TabHome = "home",
+        TabMain = "Main",
+        TabPvP = "PVP",
+        TabPlayer = "Player",
+        TabSuper = "Siêu Bá Khí",
+        TabShop = "Shop",
+        TabESP = "ESP",
+        TabTeleport = "Dịch chuyển",
+        TabMisc = "Tiện ích",
+        TabServer = "Máy chủ",
+        TabUtility = "Nút",
+        TabSettings = "Cài đặt",
+
+        WelcomeTitle = "Chào mừng đến với Capri Hub",
+        WelcomeDesc = function(key)
+            return "Phím bật/tắt menu: " .. tostring(key or "G") .. "\nChọn các tab bên cạnh để sử dụng tính năng."
+        end,
+        LanguageTitle = "Ngôn ngữ (Language)",
+        LanguageDesc = "Chọn ngôn ngữ chính: Vietnamese hoặc English",
+        SoundTitle = "Capri sound",
+        SoundDesc = "Bật hoặc tắt toàn bộ hiệu ứng âm thanh trong script",
+        SoundVolumeTitle = "Âm lượng Capri sound (%)",
+        SoundVolumeDesc = "Kéo thả để điều chỉnh mức âm lượng Capri sound",
+        ProfileSection = "Hồ sơ người dùng",
+        CurrentUserTitle = "Người dùng hiện tại",
+        DisplayNameLabel = "Display Name: ",
+        UserNameLabel = "Username: @",
+        UserIdLabel = "User ID: ",
+
+        -- Main
+        FastAttackMode = "Chế độ đánh nhanh",
+        FastAttackMobs = "Đánh nhanh quái",
+        FastAttackPlayer = "Đánh nhanh người chơi",
+        GunM1Mobs = "Bắn M1 quái",
+        GunM1Player = "Bắn M1 người chơi",
+        FruitM1 = "Đánh thường trái ác quỷ",
+        VoidFruitM1 = "Đánh trái ác quỷ tầm xa",
+        AutoHaki = "Tự bật Haki vũ trang",
+        AutoKen = "Tự bật Haki quan sát",
+        AutoV3 = "Tự bật tộc V3",
+        AutoV4 = "Tự bật tộc V4",
+        AutoFlee = "Tự thoát / Triệu hồi Raid",
+        AutoFleeHP = "Ngưỡng máu tự thoát (%)",
+        AutoFleeNotifyTitle = "Tự động thoát / Raid",
+        AutoFleeNotifyDesc = "Đã kích hoạt triệu hồi Raid",
+
+        -- PVP
+        SpeedActive = "Tăng tốc chạy",
+        WalkSpeedValue = "Tốc độ chạy",
+        HB = "Mở rộng Hitbox",
+        JumpActive = "Nút nhảy cao",
+        V4Active = "Nút bật V4",
+        SuperDashActive = "Nút lướt siêu xa",
+
+        -- Player
+        SelectAimPlayer = "Chọn player",
+        RefreshPlayers = "Làm mới player",
+        PlayerNotifyTitle = "Player",
+        PlayerRefreshedDesc = function(n) return "Đã quét lại danh sách người chơi (" .. tostring(n) .. ")" end,
+        AimPlayer = "Aim player",
+        SelectPlayerFirst = "Hãy chọn player trước!",
+        AimMode = "Chế độ aim",
+        AimNearest = "Gần nhất",
+        AimAuto = "Tự aim",
+        SilentAimPlayer = "Aim ẩn người chơi",
+        CamLockPlayer = "Khóa camera người chơi",
+        SettingAimSection = "Setting aim",
+        SilentAimPlayerRange = "Tầm xa Aim mục tiêu",
+        Smoothness = "Độ mượt khóa camera",
+        PredictionStrength = "Lực dự đoán (Prediction)",
+        AimbotMode = "Chế độ Aimbot",
+        AimbotRadius = "Bán kính vòng tròn (Zone)",
+
+        -- Siêu Bá Khí
+        KA = "Kill Aura",
+        SuperHB = "Hitbox xe tải",
+        SilentAimNPC = "Aim ẩn NPC / Quái",
+        FastAttackCommF = "Đánh nhanh (CommF)",
+
+        -- Nút
+        ESP = "ESP + Khoảng cách",
+        LockButtons = "Khóa vị trí nút nổi",
+        CamLockActive = "Dùng nút khóa nổi",
+        ShowZone = "Hiện vùng Zone",
+        AimActive = "Dùng nút Aim nổi",
+        SaveSettingsBtn = "Lưu cài đặt",
+        SavedSettingsDesc = "Đã lưu cài đặt!",
+
+        -- ESP
+        EspNoFruit = "Không có",
+        EspUnknown = "Không rõ",
+        EspMarine = "Hải quân",
+        EspPirate = "Hải tặc",
+        EspFruitPrefix = "Trái: ",
+        EspBountyPrefix = "Truy nã: ",
+        EspHpPrefix = "Máu ",
+        RJR_ESPEnabled = "Bật ESP",
+        RJR_ESP_Name = "Hiện tên",
+        RJR_ESP_Level = "Hiện cấp độ",
+        RJR_ESP_Bounty = "Hiện truy nã",
+        RJR_ESP_Fruit = "Hiện trái ác quỷ",
+        RJR_ESP_Distance = "Hiện khoảng cách",
+        RJR_ESP_HP = "Hiện máu",
+        RJR_ESP_Highlight = "Làm nổi bật người chơi",
+        RJR_ESP_HighlightColor = "Màu làm nổi bật",
+        RJR_ESP_Layout = "Kiểu ESP",
+        EspLayoutClassic = "Cổ điển",
+        EspLayoutBar = "Kiểu thanh máu",
+        RJR_ESP_Avatar = "Hiện ảnh đại diện",
+        RJR_ESP_AvatarSide = "Vị trí ảnh đại diện",
+        EspSideLeft = "Trái",
+        EspSideRight = "Phải",
+        RJR_ESP_NameColor = "Màu tên",
+        RJR_ESP_LevelColor = "Màu cấp độ",
+        RJR_ESP_BountyColor = "Màu truy nã",
+        RJR_ESP_FruitColor = "Màu trái ác quỷ",
+        RJR_ESP_DistanceColor = "Màu khoảng cách",
+        RJR_ESP_HPColor = "Màu máu",
+        RJR_ESP_TextSize = "Cỡ chữ ESP",
+
+        -- Shop
+        RefundStats = "Đặt lại chỉ số",
+        RerollRace = "Đổi tộc ngẫu nhiên",
+        SwitchPirates = "Chuyển sang Hải Tặc",
+        SwitchMarines = "Chuyển sang Hải Quân",
+        SwitchGhoul = "Đổi tộc Ghoul",
+        SwitchCyborg = "Đổi tộc Cyborg",
+
+        -- Dịch chuyển
+        TpTitle = "Dịch chuyển",
+        SelectTargetPlayer = "Chọn người chơi mục tiêu",
+        RefreshPlayerList = "Làm mới danh sách người chơi",
+        ListRefreshedDesc = "Đã làm mới danh sách",
+        SpectatePlayer = "Quan sát người chơi",
+        SelectPlayerFirstShort = "Hãy chọn người chơi trước",
+        TweenToPlayer = "Bay mượt tới người chơi",
+        Lock2 = "Bám mục tiêu (Lock 2)",
+        TweenNearest = "Bám người chơi gần nhất",
+        TweenSpeed = "Tốc độ bay (Tween Speed)",
+        OffsetX = "Độ lệch X",
+        OffsetY = "Độ lệch Y",
+        OffsetZ = "Độ lệch Z",
+        SwanRoom = "Phòng Swan",
+        ShipInside = "Trong tàu (Ship Inside)",
+        ShipOutside = "Ngoài tàu (Ship Outside)",
+
+        -- Tiện ích
+        TranslateSpeed = "Mức tốc độ chạy",
+        TranslateAccel = "Tăng tốc độ chạy",
+        JumpHeight = "Chiều cao nhảy",
+        JumpEnabled = "Nhảy cao",
+        InfiniteJump = "Nhảy vô hạn",
+        Noclip = "Đi xuyên vật thể (Noclip)",
+        CameraZoom = "Độ xa camera",
+        DodgeNoCooldown = "Né không hồi chiêu",
+        DashLengthEnabled = "Tăng độ dài lướt",
+        DashLength = "Độ dài lướt",
+        FpsBoost = "Giảm đồ họa (FPS Boost)",
+        RemoveLava = "Xóa dung nham",
+        RemoveFog = "Xóa sương mù",
+        WalkOnWater = "Đi trên mặt nước",
+        RemoveWater = "Xóa bề mặt nước",
+        UnlockFPS = "Mở khóa FPS (PC)",
+        ClickJump = "Nhấp chuột trái lướt nhanh",
+        BringMobs = "Gom quái (Mob Gather)",
+        AutoSoru = "Tự dùng Soru",
+
+        -- Máy chủ
+        RejoinServer = "Vào lại máy chủ hiện tại",
+        SelectRegion = "Chọn khu vực máy chủ",
+        GermanyLabel = "Đức",
+        SelectPlayerCount = "Chọn số người chơi",
+        SelectBountyRange = "Chọn mức truy nã",
+        AbovePrefix = "Trên ",
+        ServerHopBtn = "Đổi máy chủ (Server Hop)",
+        ServerHopTitle = "Đổi máy chủ",
+        ServerHopSearching = "Đang tìm máy chủ phù hợp...",
+        ServerHopNotFound = "Không tìm thấy máy chủ phù hợp",
+        CurrentJobIdTitle = "ID máy chủ hiện tại",
+        CopyBtn = "Sao chép",
+        JobIdNotifyTitle = "ID máy chủ",
+        JobIdCopiedDesc = "Đã sao chép JobId!",
+        InputJobId = "Nhập ID máy chủ",
+        JoinByJobId = "Vào theo ID máy chủ",
+        EnterJobIdFirst = "Hãy nhập ID máy chủ trước",
+
+        -- Cài đặt
+        ToggleKeyTitle = "Phím bật/tắt menu",
+        ToggleKeyDesc = "Bật hoặc ẩn giao diện Capri Hub",
+        ThemeTitle = "Chọn giao diện (Theme)",
+        SaveConfigBtn = "Lưu cấu hình",
+        ReloadConfigBtn = "Tải lại cấu hình",
+        ConfigSavedDesc = "Đã lưu cấu hình độc lập!",
+        ConfigReloadedDesc = "Đã tải lại cấu hình!",
+    },
+
+    English = {
+        LoadWindUIFailed = "[Capri] Failed to load standalone WindUI.",
+        TabHome = "home",
+        TabMain = "Main",
+        TabPvP = "PVP",
+        TabPlayer = "Player",
+        TabSuper = "Super Haki",
+        TabShop = "Shop",
+        TabESP = "ESP",
+        TabTeleport = "Teleport",
+        TabMisc = "Misc",
+        TabServer = "Server",
+        TabUtility = "Buttons",
+        TabSettings = "Settings",
+
+        WelcomeTitle = "Welcome to Capri Hub",
+        WelcomeDesc = function(key)
+            return "Menu toggle key: " .. tostring(key or "G") .. "\nSelect a tab on the side to use features."
+        end,
+        LanguageTitle = "Language",
+        LanguageDesc = "Choose primary language: Vietnamese or English",
+        SoundTitle = "Capri sound",
+        SoundDesc = "Enable or disable all sound effects in the script",
+        SoundVolumeTitle = "Capri sound volume (%)",
+        SoundVolumeDesc = "Drag to adjust Capri sound volume",
+        ProfileSection = "User Profile",
+        CurrentUserTitle = "Current User",
+        DisplayNameLabel = "Display Name: ",
+        UserNameLabel = "Username: @",
+        UserIdLabel = "User ID: ",
+
+        -- Main
+        FastAttackMode = "Fast attack mode",
+        FastAttackMobs = "Fast attack mobs",
+        FastAttackPlayer = "Fast attack players",
+        GunM1Mobs = "Gun M1 mobs",
+        GunM1Player = "Gun M1 players",
+        FruitM1 = "Blox Fruit M1",
+        VoidFruitM1 = "Long-range Blox Fruit M1",
+        AutoHaki = "Auto Buso Haki",
+        AutoKen = "Auto Observation Haki",
+        AutoV3 = "Auto Race V3",
+        AutoV4 = "Auto Race V4",
+        AutoFlee = "Auto flee / Summon Raid",
+        AutoFleeHP = "Auto flee HP threshold (%)",
+        AutoFleeNotifyTitle = "Auto Flee / Raid",
+        AutoFleeNotifyDesc = "Triggered Raid summon",
+
+        -- PVP
+        SpeedActive = "Speed boost",
+        WalkSpeedValue = "Walk speed",
+        HB = "Expand Hitbox",
+        JumpActive = "High jump button",
+        V4Active = "V4 toggle button",
+        SuperDashActive = "Super dash button",
+
+        -- Player
+        SelectAimPlayer = "Select player",
+        RefreshPlayers = "Refresh players",
+        PlayerNotifyTitle = "Player",
+        PlayerRefreshedDesc = function(n) return "Refreshed player list (" .. tostring(n) .. ")" end,
+        AimPlayer = "Aim player",
+        SelectPlayerFirst = "Please select a player first!",
+        AimMode = "Aim mode",
+        AimNearest = "Nearest",
+        AimAuto = "Auto aim",
+        SilentAimPlayer = "Silent aim players",
+        CamLockPlayer = "Camera lock players",
+        SettingAimSection = "Aim settings",
+        SilentAimPlayerRange = "Target aim range",
+        Smoothness = "Camera lock smoothness",
+        PredictionStrength = "Prediction strength",
+        AimbotMode = "Aimbot mode",
+        AimbotRadius = "Zone circle radius",
+
+        -- Super Haki
+        KA = "Kill Aura",
+        SuperHB = "Truck Hitbox",
+        SilentAimNPC = "Silent aim NPC / Mobs",
+        FastAttackCommF = "Fast attack (CommF)",
+
+        -- Buttons
+        ESP = "ESP + Distance",
+        LockButtons = "Lock floating button positions",
+        CamLockActive = "Use floating lock button",
+        ShowZone = "Show Zone area",
+        AimActive = "Use floating Aim button",
+        SaveSettingsBtn = "Save settings",
+        SavedSettingsDesc = "Settings saved!",
+
+        -- ESP
+        EspNoFruit = "None",
+        EspUnknown = "Unknown",
+        EspMarine = "Marines",
+        EspPirate = "Pirates",
+        EspFruitPrefix = "Fruit: ",
+        EspBountyPrefix = "Bounty: ",
+        EspHpPrefix = "HP ",
+        RJR_ESPEnabled = "Enable ESP",
+        RJR_ESP_Name = "Show name",
+        RJR_ESP_Level = "Show level",
+        RJR_ESP_Bounty = "Show bounty",
+        RJR_ESP_Fruit = "Show fruit",
+        RJR_ESP_Distance = "Show distance",
+        RJR_ESP_HP = "Show HP",
+        RJR_ESP_Highlight = "Highlight players",
+        RJR_ESP_HighlightColor = "Highlight color",
+        RJR_ESP_Layout = "ESP style",
+        EspLayoutClassic = "Classic",
+        EspLayoutBar = "Health bar",
+        RJR_ESP_Avatar = "Show avatar",
+        RJR_ESP_AvatarSide = "Avatar side",
+        EspSideLeft = "Left",
+        EspSideRight = "Right",
+        RJR_ESP_NameColor = "Name color",
+        RJR_ESP_LevelColor = "Level color",
+        RJR_ESP_BountyColor = "Bounty color",
+        RJR_ESP_FruitColor = "Fruit color",
+        RJR_ESP_DistanceColor = "Distance color",
+        RJR_ESP_HPColor = "HP color",
+        RJR_ESP_TextSize = "ESP text size",
+
+        -- Shop
+        RefundStats = "Refund stats",
+        RerollRace = "Reroll race",
+        SwitchPirates = "Switch to Pirates",
+        SwitchMarines = "Switch to Marines",
+        SwitchGhoul = "Switch to Ghoul",
+        SwitchCyborg = "Switch to Cyborg",
+
+        -- Teleport
+        TpTitle = "Teleport",
+        SelectTargetPlayer = "Select target player",
+        RefreshPlayerList = "Refresh player list",
+        ListRefreshedDesc = "Player list refreshed",
+        SpectatePlayer = "Spectate player",
+        SelectPlayerFirstShort = "Please select a player first",
+        TweenToPlayer = "Tween to player",
+        Lock2 = "Chase target (Lock 2)",
+        TweenNearest = "Chase nearest player",
+        TweenSpeed = "Tween speed",
+        OffsetX = "Offset X",
+        OffsetY = "Offset Y",
+        OffsetZ = "Offset Z",
+        SwanRoom = "Swan Room",
+        ShipInside = "Ship Inside",
+        ShipOutside = "Ship Outside",
+
+        -- Misc
+        TranslateSpeed = "Run speed value",
+        TranslateAccel = "Run speed boost",
+        JumpHeight = "Jump height",
+        JumpEnabled = "High jump",
+        InfiniteJump = "Infinite jump",
+        Noclip = "Noclip",
+        CameraZoom = "Camera max zoom",
+        DodgeNoCooldown = "No dodge cooldown",
+        DashLengthEnabled = "Custom dash length",
+        DashLength = "Dash length",
+        FpsBoost = "FPS Boost",
+        RemoveLava = "Remove lava",
+        RemoveFog = "Remove fog",
+        WalkOnWater = "Walk on water",
+        RemoveWater = "Remove water",
+        UnlockFPS = "Unlock FPS (PC)",
+        ClickJump = "Left-click dash",
+        BringMobs = "Bring mobs",
+        AutoSoru = "Auto Soru",
+
+        -- Server
+        RejoinServer = "Rejoin current server",
+        SelectRegion = "Select server region",
+        GermanyLabel = "Germany",
+        SelectPlayerCount = "Select player count",
+        SelectBountyRange = "Select bounty range",
+        AbovePrefix = "Above ",
+        ServerHopBtn = "Server Hop",
+        ServerHopTitle = "Server Hop",
+        ServerHopSearching = "Searching for matching server...",
+        ServerHopNotFound = "No matching server found",
+        CurrentJobIdTitle = "Current Job ID",
+        CopyBtn = "Copy",
+        JobIdNotifyTitle = "Job ID",
+        JobIdCopiedDesc = "Copied JobId!",
+        InputJobId = "Enter Job ID",
+        JoinByJobId = "Join by Job ID",
+        EnterJobIdFirst = "Please enter a Job ID first",
+
+        -- Settings
+        ToggleKeyTitle = "Menu toggle key",
+        ToggleKeyDesc = "Show or hide Capri Hub UI",
+        ThemeTitle = "Select Theme",
+        SaveConfigBtn = "Save config",
+        ReloadConfigBtn = "Reload config",
+        ConfigSavedDesc = "Standalone config saved!",
+        ConfigReloadedDesc = "Standalone config reloaded!",
+    },
+}
+
+local function getLangPack()
+    local lang = normalizeLanguage(_G.CapriLanguage)
+    return CapriI18n[lang] or CapriI18n.Vietnamese
+end
+
+local function tr(key, ...)
+    local lp = getLangPack()
+    local val = lp[key]
+    if val == nil then
+        val = CapriI18n.Vietnamese[key]
+    end
+    if type(val) == "function" then
+        return val(...)
+    end
+    return val
+end
+
 -- Nạp thư viện WindUI độc lập
 local function LoadWindUI()
     if typeof(isfile) == "function" and typeof(readfile) == "function" and isfile("WindUI_Source.lua") then
@@ -90,11 +524,16 @@ end
 
 local WindUI = LoadWindUI()
 if not WindUI then
-    warn("[Capri] Không tải được WindUI độc lập.")
+    warn(tr("LoadWindUIFailed"))
     return
 end
 
 local CapriDefaults = {
+    -- Ngôn ngữ & Âm thanh
+    CapriLanguage = "Vietnamese",
+    CapriSoundEnabled = true,
+    CapriSoundVolume = 100,
+
     -- Giao diện & phím
     Theme = "Dark",
     ToggleKey = "G",
@@ -126,7 +565,7 @@ local CapriDefaults = {
     -- Player & Aimbot
     SelectedAimPlayer = "",
     AimSelectedPlayer_Active = false,
-    AimMode = "Gần nhất", -- "Gần nhất" | "Tự aim"
+    AimMode = "Gần nhất",
     CamLock_Player = false,
     SilentAim_Player = false,
     SilentAimPlayerRange = 700,
@@ -235,6 +674,9 @@ for k, v in pairs(CapriDefaults) do
     end
 end
 
+_G.CapriLanguage = normalizeLanguage(_G.CapriLanguage)
+_G.CapriSoundVolume = math.clamp(tonumber(_G.CapriSoundVolume) or 100, 0, 200)
+
 -- Chuẩn hóa giá trị cũ nếu từng lưu tiếng Trung trước đó
 do
     local bountyMap = {
@@ -249,6 +691,118 @@ do
     if bountyMap[_G.HopBountyRange] then
         _G.HopBountyRange = bountyMap[_G.HopBountyRange]
     end
+end
+
+-- ==========================================
+-- HỆ THỐNG ÂM THANH CAPRI
+-- ==========================================
+local CapriSounds = {
+    HomeTab = "rbxassetid://111022649538175",
+    KillPlayer = "rbxassetid://115284993831957",
+    OtherTab = "rbxassetid://119210716372596",
+    SuperTab = "rbxassetid://140552448532909",
+    Execute = "rbxassetid://114929007831297",
+    CloseScript = "rbxassetid://128507830411792",
+    PlayerDeath = "rbxassetid://96612055212598",
+    FeatureOff = "rbxassetid://81769795122427",
+    FeatureOn = "rbxassetid://139706545567241",
+}
+
+local SoundFolder = Instance.new("Folder")
+SoundFolder.Name = "CapriSoundContainer"
+if not pcall(function() SoundFolder.Parent = CoreGui end) then
+    SoundFolder.Parent = LocalPlayer:WaitForChild("PlayerGui")
+end
+
+local activeSounds = {}
+local lastSoundPlayAt = {}
+
+local function getCapriVolumeMultiplier()
+    return math.clamp((tonumber(_G.CapriSoundVolume) or 100) / 100, 0, 2)
+end
+
+local function ApplySoundVolumeToActive()
+    local mult = getCapriVolumeMultiplier()
+    for i = #activeSounds, 1, -1 do
+        local s = activeSounds[i]
+        if s and s.Parent then
+            local baseVol = tonumber(s:GetAttribute("CapriBaseVolume")) or 1
+            pcall(function()
+                s.Volume = baseVol * mult
+            end)
+        else
+            table.remove(activeSounds, i)
+        end
+    end
+end
+
+local function StopAllCapriSounds()
+    for i = #activeSounds, 1, -1 do
+        local s = activeSounds[i]
+        pcall(function()
+            if s then
+                s:Stop()
+                s:Destroy()
+            end
+        end)
+        table.remove(activeSounds, i)
+    end
+    for _, child in ipairs(SoundFolder:GetChildren()) do
+        if child:IsA("Sound") then
+            pcall(function()
+                child:Stop()
+                child:Destroy()
+            end)
+        end
+    end
+end
+
+local function PlayCapriSound(soundId, volume, cooldown)
+    if _G.CapriSoundEnabled == false then return end
+    if not soundId or tostring(soundId) == "" then return end
+
+    local cd = tonumber(cooldown) or 0.12
+    local now = os.clock()
+    if lastSoundPlayAt[soundId] and (now - lastSoundPlayAt[soundId]) < cd then
+        return
+    end
+    lastSoundPlayAt[soundId] = now
+
+    task.spawn(function()
+        if _G.CapriSoundEnabled == false then return end
+        local baseVol = tonumber(volume) or 1
+        local ok, snd = pcall(function()
+            local s = Instance.new("Sound")
+            s.Name = "CapriSFX"
+            s.SoundId = tostring(soundId)
+            s:SetAttribute("CapriBaseVolume", baseVol)
+            s.Volume = baseVol * getCapriVolumeMultiplier()
+            s.RollOffMode = Enum.RollOffMode.Linear
+            s.Parent = SoundFolder
+            return s
+        end)
+        if not ok or not snd then return end
+
+        table.insert(activeSounds, snd)
+        pcall(function()
+            if not snd.IsLoaded then
+                snd.Loaded:Wait()
+            end
+            if _G.CapriSoundEnabled ~= false and snd.Parent then
+                snd.Volume = baseVol * getCapriVolumeMultiplier()
+                snd:Play()
+            end
+        end)
+
+        snd.Ended:Connect(function()
+            pcall(function() snd:Destroy() end)
+        end)
+        task.delay(8, function()
+            if snd and snd.Parent then
+                pcall(function() snd:Stop(); snd:Destroy() end)
+            end
+        end)
+    end)
 end
 
 getgenv().Capri = getgenv().Capri or {
@@ -358,7 +912,10 @@ local function LoadCapriConfig()
                 _G[k] = decoded[k]
             end
         end
+        _G.CapriLanguage = normalizeLanguage(_G.CapriLanguage)
+        _G.CapriSoundVolume = math.clamp(tonumber(_G.CapriSoundVolume) or 100, 0, 200)
         applySavedButtonPositions(decoded)
+        ApplySoundVolumeToActive()
     end
 end
 
@@ -527,21 +1084,195 @@ local Window = WindUI:CreateWindow({
     ToggleKey = Enum.KeyCode[_G.ToggleKey] or Enum.KeyCode.G,
 })
 
-local Tabs = {
-    Main = Window:Tab({ Title = "Main" }),
-    PvP = Window:Tab({ Title = "PVP" }),
-    Player = Window:Tab({ Title = "Player" }),
-    Super = Window:Tab({ Title = "Siêu Bá Khí" }),
-    Shop = Window:Tab({ Title = "Shop" }),
-    ESP = Window:Tab({ Title = "ESP" }),
-    Teleport = Window:Tab({ Title = "Dịch chuyển" }),
-    Misc = Window:Tab({ Title = "Tiện ích" }),
-    Server = Window:Tab({ Title = "Máy chủ" }),
-    Utility = Window:Tab({ Title = "Nút" }),
-    Settings = Window:Tab({ Title = "Cài đặt" }),
+local tabTitleKeys = {
+    Home = "TabHome",
+    Main = "TabMain",
+    PvP = "TabPvP",
+    Player = "TabPlayer",
+    Super = "TabSuper",
+    Shop = "TabShop",
+    ESP = "TabESP",
+    Teleport = "TabTeleport",
+    Misc = "TabMisc",
+    Server = "TabServer",
+    Utility = "TabUtility",
+    Settings = "TabSettings",
 }
 
+-- Đặt tab "home" ở vị trí đầu tiên trên danh sách tab
+local Tabs = {
+    Home = Window:Tab({ Title = tr("TabHome"), Icon = "home" }),
+    Main = Window:Tab({ Title = tr("TabMain") }),
+    PvP = Window:Tab({ Title = tr("TabPvP") }),
+    Player = Window:Tab({ Title = tr("TabPlayer") }),
+    Super = Window:Tab({ Title = tr("TabSuper") }),
+    Shop = Window:Tab({ Title = tr("TabShop") }),
+    ESP = Window:Tab({ Title = tr("TabESP") }),
+    Teleport = Window:Tab({ Title = tr("TabTeleport") }),
+    Misc = Window:Tab({ Title = tr("TabMisc") }),
+    Server = Window:Tab({ Title = tr("TabServer") }),
+    Utility = Window:Tab({ Title = tr("TabUtility") }),
+    Settings = Window:Tab({ Title = tr("TabSettings") }),
+}
+
+local function setTabTitle(tabKey, newTitle)
+    local tObj = Tabs[tabKey]
+    if not tObj then return end
+    tObj.Title = newTitle
+    pcall(function()
+        if tObj.SetTitle then tObj:SetTitle(newTitle) end
+    end)
+    pcall(function()
+        if tObj.Button and tObj.Button.SetTitle then tObj.Button:SetTitle(newTitle) end
+    end)
+end
+
+-- Gắn âm thanh khi bấm vào từng tab (Home / Siêu Bá Khí / Các tab khác)
+local function OnTabSelected(tabKey)
+    if tabKey == "Home" then
+        PlayCapriSound(CapriSounds.HomeTab, 1, 0.15)
+    elseif tabKey == "Super" then
+        PlayCapriSound(CapriSounds.SuperTab, 1, 0.15)
+    else
+        PlayCapriSound(CapriSounds.OtherTab, 1, 0.15)
+    end
+end
+
+for tabKey, tabObj in pairs(Tabs) do
+    if type(tabObj) == "table" then
+        for _, propOrMethod in ipairs({ "OnSelect", "Selected", "MouseButton1Click", "Activated" }) do
+            local target = tabObj[propOrMethod]
+            if typeof(target) == "RBXScriptSignal" then
+                target:Connect(function() OnTabSelected(tabKey) end)
+            elseif type(target) == "function" then
+                local origFn = target
+                tabObj[propOrMethod] = function(self, ...)
+                    OnTabSelected(tabKey)
+                    return origFn(self, ...)
+                end
+            end
+        end
+        if type(tabObj.Callback) == "function" then
+            local origCb = tabObj.Callback
+            tabObj.Callback = function(...)
+                OnTabSelected(tabKey)
+                return origCb(...)
+            end
+        end
+    end
+end
+
+-- Theo dõi chuyển tab trực tiếp trên GUI của WindUI để đảm bảo luôn phát khi bấm tab
+task.spawn(function()
+    local hookCount = 0
+    local function hookButton(inst)
+        if not inst or not (inst:IsA("TextButton") or inst:IsA("ImageButton")) then return end
+        if inst:GetAttribute("CapriTabSoundHooked") then return end
+        local txt = ""
+        if inst:IsA("TextButton") and inst.Text ~= "" then
+            txt = inst.Text
+        else
+            local lbl = inst:FindFirstChildWhichIsA("TextLabel", true)
+            if lbl then txt = lbl.Text end
+        end
+        local norm = string.lower(txt or "")
+        if norm == "" then return end
+
+        local matchedKey = nil
+        if norm == "home" then
+            matchedKey = "Home"
+        elseif norm:find("siêu bá khí", 1, true) or norm:find("super haki", 1, true) then
+            matchedKey = "Super"
+        else
+            for k, tObj in pairs(Tabs) do
+                local tTitle = tostring(tObj and tObj.Title or ""):lower()
+                if tTitle ~= "" and (norm == tTitle or norm:find(tTitle, 1, true)) then
+                    matchedKey = k
+                    break
+                end
+            end
+        end
+
+        if matchedKey then
+            inst:SetAttribute("CapriTabSoundHooked", true)
+            hookCount += 1
+            inst.MouseButton1Click:Connect(function()
+                OnTabSelected(matchedKey)
+            end)
+        end
+    end
+
+    local function scanContainer(root)
+        if not root then return end
+        for _, d in ipairs(root:GetDescendants()) do
+            hookButton(d)
+        end
+        root.DescendantAdded:Connect(function(d)
+            task.wait()
+            hookButton(d)
+        end)
+    end
+
+    for _ = 1, 20 do
+        pcall(function() scanContainer(CoreGui) end)
+        pcall(function()
+            local pg = LocalPlayer:FindFirstChild("PlayerGui")
+            if pg then scanContainer(pg) end
+        end)
+        if hookCount > 0 then break end
+        task.wait(0.25)
+    end
+end)
+
+-- Gắn âm thanh khi bấm dấu X tắt script
+local function TriggerCloseScriptSound()
+    PlayCapriSound(CapriSounds.CloseScript, 1, 0.2)
+end
+
+if type(Window) == "table" then
+    for _, methodName in ipairs({ "Close", "Destroy", "OnClose", "OnDestroy" }) do
+        if type(Window[methodName]) == "function" then
+            local origMethod = Window[methodName]
+            Window[methodName] = function(self, ...)
+                TriggerCloseScriptSound()
+                return origMethod(self, ...)
+            end
+        end
+    end
+end
+
+task.spawn(function()
+    local function hookCloseButtons(root)
+        if not root then return end
+        for _, d in ipairs(root:GetDescendants()) do
+            if (d:IsA("TextButton") or d:IsA("ImageButton")) and not d:GetAttribute("CapriCloseHooked") then
+                local nameLower = d.Name:lower()
+                local textStr = d:IsA("TextButton") and d.Text or ""
+                if textStr == "X" or textStr == "x" or textStr == "×" or nameLower:find("close") then
+                    d:SetAttribute("CapriCloseHooked", true)
+                    d.MouseButton1Click:Connect(TriggerCloseScriptSound)
+                end
+            end
+        end
+    end
+    for _ = 1, 15 do
+        pcall(function() hookCloseButtons(CoreGui) end)
+        pcall(function()
+            local pg = LocalPlayer:FindFirstChild("PlayerGui")
+            if pg then hookCloseButtons(pg) end
+        end)
+        task.wait(0.3)
+    end
+end)
+
 local uiControls = {}
+local translatableItems = {}
+
+local function registerTranslatable(item)
+    table.insert(translatableItems, item)
+    return item
+end
+
 local function setUI(key, val)
     local c = uiControls[key]
     if c and type(c.Set) == "function" then
@@ -551,21 +1282,58 @@ local function setUI(key, val)
     end
 end
 
-local function Bind(key, cb)
+local function WrapSoundCallback(key, cb)
     return function(val)
         local c = uiControls[key]
+        local isSync = c and c._syncing == true
+        local prevVal = _G[key]
         _G[key] = val
-        if not (c and c._syncing) and type(cb) == "function" then
+
+        if not isSync and type(val) == "boolean" and prevVal ~= val then
+            if val == true then
+                PlayCapriSound(CapriSounds.FeatureOn, 0.9, 0.08)
+            else
+                PlayCapriSound(CapriSounds.FeatureOff, 0.9, 0.08)
+            end
+        end
+
+        if not isSync and type(cb) == "function" then
             cb(val)
         end
         SaveCapriConfig()
     end
 end
 
+local function Bind(key, cb)
+    return WrapSoundCallback(key, cb)
+end
+
 local function notifyCapri(title, content, dur)
     pcall(function()
         WindUI:Notify({ Title = title, Content = content, Duration = dur or 2.5 })
     end)
+end
+
+local function applyAllTranslations()
+    for tabKey, tKey in pairs(tabTitleKeys) do
+        setTabTitle(tabKey, tr(tKey))
+    end
+
+    for _, item in ipairs(translatableItems) do
+        local ctrl = item.ctrl
+        if ctrl then
+            if item.titleKey and type(ctrl.SetTitle) == "function" then
+                pcall(function() ctrl:SetTitle(tr(item.titleKey)) end)
+            end
+            if item.descKey and type(ctrl.SetDesc) == "function" then
+                local arg = type(item.descArg) == "function" and item.descArg() or item.descArg
+                pcall(function() ctrl:SetDesc(tr(item.descKey, arg)) end)
+            end
+            if type(item.onRefresh) == "function" then
+                pcall(item.onRefresh, ctrl)
+            end
+        end
+    end
 end
 
 local function getPlayerList()
@@ -582,6 +1350,310 @@ end
 local World1 = game.PlaceId == 2753915549 or game.PlaceId == 85211729168715
 local World2 = game.PlaceId == 4442272183 or game.PlaceId == 79091703265657
 local World3 = game.PlaceId == 7449423635 or game.PlaceId == 100117331123089
+
+-- ==========================================
+-- HOME TAB & THÔNG TIN NGƯỜI DÙNG Ở CUỐI TAB
+-- ==========================================
+do
+    Tabs.Home:Section({ Title = "Capri Hub" })
+    local welcomeCard = Tabs.Home:Paragraph({
+        Title = tr("WelcomeTitle"),
+        Desc = tr("WelcomeDesc", _G.ToggleKey),
+    })
+    registerTranslatable({
+        ctrl = welcomeCard,
+        titleKey = "WelcomeTitle",
+        descKey = "WelcomeDesc",
+        descArg = function() return _G.ToggleKey end,
+    })
+
+    local function getProfileText(plr)
+        local dName = (plr and plr.DisplayName) or "Unknown"
+        local uName = (plr and plr.Name) or "Unknown"
+        local uId = (plr and plr.UserId) or 0
+        return table.concat({
+            tr("DisplayNameLabel") .. dName,
+            tr("UserNameLabel") .. uName,
+            tr("UserIdLabel") .. tostring(uId),
+        }, "\n")
+    end
+
+    local function getAvatarImage(plr)
+        local userId = plr and plr.UserId or 0
+        local rbxThumb = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(userId) .. "&w=420&h=420"
+        local webThumb = "https://www.roblox.com/headshot-thumbnail/image?userId=" .. tostring(userId) .. "&width=420&height=420&format=png"
+        return rbxThumb, webThumb
+    end
+
+    local avatarRbx, avatarWeb = getAvatarImage(LocalPlayer)
+    pcall(function()
+        ContentProvider:PreloadAsync({ avatarRbx, avatarWeb })
+    end)
+
+    local profileCard = nil
+    local bridgeTextLabel = nil
+    local bridgeUserCard = nil
+    local bottomSection = nil
+
+    local function syncHomeProfileTexts()
+        local pText = getProfileText(LocalPlayer)
+        pcall(function()
+            if profileCard and profileCard.SetDesc then
+                profileCard:SetDesc(pText)
+            end
+        end)
+        pcall(function()
+            if bridgeTextLabel then
+                bridgeTextLabel.Text = pText
+            end
+            if bridgeUserCard and bridgeUserCard.SetTitle then
+                bridgeUserCard:SetTitle(tr("CurrentUserTitle"))
+            end
+            if bridgeUserCard and bridgeUserCard.SetDesc then
+                bridgeUserCard:SetDesc(pText)
+            end
+            if bottomSection and bottomSection.SetTitle then
+                bottomSection:SetTitle(tr("ProfileSection"))
+            end
+        end)
+    end
+
+    uiControls.CapriLanguage = Tabs.Home:Dropdown({
+        Title = tr("LanguageTitle"),
+        Desc = tr("LanguageDesc"),
+        Values = { "Vietnamese", "English" },
+        Value = _G.CapriLanguage,
+        Callback = function(v)
+            local c = uiControls.CapriLanguage
+            local isSync = c and c._syncing == true
+            _G.CapriLanguage = normalizeLanguage(v)
+            applyAllTranslations()
+            syncHomeProfileTexts()
+            if not isSync then
+                PlayCapriSound(CapriSounds.FeatureOn, 0.9, 0.08)
+            end
+            SaveCapriConfig()
+        end,
+    })
+    registerTranslatable({
+        ctrl = uiControls.CapriLanguage,
+        titleKey = "LanguageTitle",
+        descKey = "LanguageDesc",
+    })
+
+    uiControls.CapriSoundEnabled = Tabs.Home:Toggle({
+        Title = tr("SoundTitle"),
+        Desc = tr("SoundDesc"),
+        Value = _G.CapriSoundEnabled ~= false,
+        Callback = function(v)
+            local c = uiControls.CapriSoundEnabled
+            local isSync = c and c._syncing == true
+            _G.CapriSoundEnabled = (v == true)
+            if not _G.CapriSoundEnabled then
+                StopAllCapriSounds()
+            elseif not isSync then
+                PlayCapriSound(CapriSounds.FeatureOn, 1, 0.05)
+            end
+            SaveCapriConfig()
+        end,
+    })
+    registerTranslatable({
+        ctrl = uiControls.CapriSoundEnabled,
+        titleKey = "SoundTitle",
+        descKey = "SoundDesc",
+    })
+
+    uiControls.CapriSoundVolume = Tabs.Home:Slider({
+        Title = tr("SoundVolumeTitle"),
+        Desc = tr("SoundVolumeDesc"),
+        Step = 1,
+        Value = {
+            Min = 0,
+            Max = 200,
+            Default = math.clamp(tonumber(_G.CapriSoundVolume) or 100, 0, 200),
+        },
+        Callback = function(v)
+            local c = uiControls.CapriSoundVolume
+            local isSync = c and c._syncing == true
+            _G.CapriSoundVolume = math.clamp(tonumber(v) or 100, 0, 200)
+            ApplySoundVolumeToActive()
+            if not isSync then
+                PlayCapriSound(CapriSounds.FeatureOn, 0.75, 0.15)
+            end
+            SaveCapriConfig()
+        end,
+    })
+    registerTranslatable({
+        ctrl = uiControls.CapriSoundVolume,
+        titleKey = "SoundVolumeTitle",
+        descKey = "SoundVolumeDesc",
+    })
+
+    -- Phần hiển thị ảnh avatar, Display Name và Username nằm ở cuối tab "home"
+    Tabs.Home:Divider()
+
+    local okCard = pcall(function()
+        profileCard = Tabs.Home:Paragraph({
+            Title = (LocalPlayer.DisplayName or "Unknown") .. " (@" .. (LocalPlayer.Name or "Unknown") .. ")",
+            Desc = getProfileText(LocalPlayer),
+            Image = avatarRbx,
+            Thumbnail = avatarRbx,
+            ThumbnailSize = 80,
+        })
+    end)
+
+    if not okCard or not profileCard then
+        bottomSection = Tabs.Home:Section({ Title = tr("ProfileSection") })
+        local bridgeGui = Instance.new("ScreenGui")
+        bridgeGui.Name = "CapriHomeProfileBridge"
+        bridgeGui.ResetOnSpawn = false
+        if not pcall(function() bridgeGui.Parent = CoreGui end) then
+            bridgeGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+        end
+
+        local frame = Instance.new("Frame")
+        frame.Name = "ProfileCard"
+        frame.Size = UDim2.fromOffset(260, 84)
+        frame.Position = UDim2.new(0, 16, 1, -100)
+        frame.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+        frame.BackgroundTransparency = 0.15
+        frame.BorderSizePixel = 0
+        frame.Parent = bridgeGui
+        Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+
+        local img = Instance.new("ImageLabel")
+        img.Name = "Avatar"
+        img.Size = UDim2.fromOffset(64, 64)
+        img.Position = UDim2.fromOffset(10, 10)
+        img.BackgroundColor3 = Color3.fromRGB(40, 40, 46)
+        img.BorderSizePixel = 0
+        img.Image = avatarRbx
+        img.Parent = frame
+        Instance.new("UICorner", img).CornerRadius = UDim.new(1, 0)
+
+        local txt = Instance.new("TextLabel")
+        txt.Name = "Info"
+        txt.Size = UDim2.new(1, -86, 1, -16)
+        txt.Position = UDim2.fromOffset(82, 8)
+        txt.BackgroundTransparency = 1
+        txt.TextXAlignment = Enum.TextXAlignment.Left
+        txt.TextYAlignment = Enum.TextYAlignment.Center
+        txt.Font = Enum.Font.GothamMedium
+        txt.TextSize = 12
+        txt.TextColor3 = Color3.new(1, 1, 1)
+        txt.Text = getProfileText(LocalPlayer)
+        txt.Parent = frame
+        bridgeTextLabel = txt
+
+        bridgeUserCard = bottomSection:Paragraph({
+            Title = tr("CurrentUserTitle"),
+            Desc = getProfileText(LocalPlayer),
+        })
+    end
+
+    registerTranslatable({
+        ctrl = { SetTitle = function() end },
+        onRefresh = function()
+            syncHomeProfileTexts()
+        end,
+    })
+end
+
+-- Theo dõi người chơi chết & hạ được người chơi
+do
+    local lastCombatTouchAt = 0
+    local hookedHumanoids = {}
+
+    local function markCombatActivity()
+        lastCombatTouchAt = os.clock()
+    end
+
+    local function hookLocalCharacter(char)
+        if not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 10)
+        if hum and not hookedHumanoids[hum] then
+            hookedHumanoids[hum] = true
+            hum.Died:Connect(function()
+                PlayCapriSound(CapriSounds.PlayerDeath, 1, 0.25)
+            end)
+        end
+    end
+
+    if LocalPlayer.Character then
+        task.spawn(hookLocalCharacter, LocalPlayer.Character)
+    end
+    LocalPlayer.CharacterAdded:Connect(function(char)
+        task.spawn(hookLocalCharacter, char)
+    end)
+
+    local function hookOtherPlayerCharacter(plr, char)
+        if not plr or plr == LocalPlayer or not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 10)
+        if hum and not hookedHumanoids[hum] then
+            hookedHumanoids[hum] = true
+            local lastAttackerPlr = nil
+
+            hum.HealthChanged:Connect(function(newHp)
+                if newHp <= 0 then
+                    local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                    local theirRoot = char:FindFirstChild("HumanoidRootPart")
+                    local nearCombat = (os.clock() - lastCombatTouchAt) <= 8
+                    local nearRange = (myRoot and theirRoot) and ((myRoot.Position - theirRoot.Position).Magnitude <= 140) or false
+                    local taggedByMe = (lastAttackerPlr == LocalPlayer)
+
+                    if taggedByMe or (nearCombat and nearRange) then
+                        PlayCapriSound(CapriSounds.KillPlayer, 1, 0.25)
+                    end
+                else
+                    local creator = hum:FindFirstChild("creator")
+                    if creator and creator:IsA("ObjectValue") and creator.Value and creator.Value:IsA("Player") then
+                        lastAttackerPlr = creator.Value
+                    elseif (os.clock() - lastCombatTouchAt) <= 2.5 then
+                        local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                        local theirRoot = char:FindFirstChild("HumanoidRootPart")
+                        if myRoot and theirRoot and (myRoot.Position - theirRoot.Position).Magnitude <= 120 then
+                            lastAttackerPlr = LocalPlayer
+                        end
+                    end
+                end
+            end)
+
+            hum.Died:Connect(function()
+                local creator = hum:FindFirstChild("creator")
+                if creator and creator:IsA("ObjectValue") and creator.Value == LocalPlayer then
+                    lastAttackerPlr = LocalPlayer
+                end
+                local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                local theirRoot = char:FindFirstChild("HumanoidRootPart")
+                local nearCombat = (os.clock() - lastCombatTouchAt) <= 8
+                local nearRange = (myRoot and theirRoot) and ((myRoot.Position - theirRoot.Position).Magnitude <= 140) or false
+                if lastAttackerPlr == LocalPlayer or (nearCombat and nearRange) then
+                    PlayCapriSound(CapriSounds.KillPlayer, 1, 0.25)
+                end
+            end)
+        end
+    end
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            if plr.Character then task.spawn(hookOtherPlayerCharacter, plr, plr.Character) end
+            plr.CharacterAdded:Connect(function(char) task.spawn(hookOtherPlayerCharacter, plr, char) end)
+        end
+    end
+    Players.PlayerAdded:Connect(function(plr)
+        if plr ~= LocalPlayer then
+            plr.CharacterAdded:Connect(function(char) task.spawn(hookOtherPlayerCharacter, plr, char) end)
+        end
+    end)
+
+    UserInputService.InputBegan:Connect(function(inp, gp)
+        if gp then return end
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+            markCombatActivity()
+        end
+    end)
+    getgenv().CapriMarkCombat = markCombatActivity
+end
 
 local function applyAimbotMode(mode)
     local is360 = (mode == "360°")
@@ -671,6 +1743,7 @@ do
 
     local function sendBatch(targets, useEnc)
         if #targets == 0 then return end
+        if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
         local hitList = {}
         for _, t in ipairs(targets) do
             table.insert(hitList, { t.Model, t.Root })
@@ -713,13 +1786,18 @@ do
     end)
 
     uiControls.FastAttackMode = Tabs.Main:Dropdown({
-        Title = "Chế độ đánh nhanh",
+        Title = tr("FastAttackMode"),
         Values = { "Mode 1", "Mode 2" },
         Value = _G.FastAttackMode,
         Callback = Bind("FastAttackMode"),
     })
-    uiControls.FastAttackMobs = Tabs.Main:Toggle({ Title = "Đánh nhanh quái", Value = _G.FastAttackMobs, Callback = Bind("FastAttackMobs") })
-    uiControls.FastAttackPlayer = Tabs.Main:Toggle({ Title = "Đánh nhanh người chơi", Value = _G.FastAttackPlayer, Callback = Bind("FastAttackPlayer") })
+    registerTranslatable({ ctrl = uiControls.FastAttackMode, titleKey = "FastAttackMode" })
+
+    uiControls.FastAttackMobs = Tabs.Main:Toggle({ Title = tr("FastAttackMobs"), Value = _G.FastAttackMobs, Callback = Bind("FastAttackMobs") })
+    registerTranslatable({ ctrl = uiControls.FastAttackMobs, titleKey = "FastAttackMobs" })
+
+    uiControls.FastAttackPlayer = Tabs.Main:Toggle({ Title = tr("FastAttackPlayer"), Value = _G.FastAttackPlayer, Callback = Bind("FastAttackPlayer") })
+    registerTranslatable({ ctrl = uiControls.FastAttackPlayer, titleKey = "FastAttackPlayer" })
 
     -- Gun M1 Mobs & M1 Gun Player
     local ShootGunEvent = Net:WaitForChild("RE/ShootGunEvent")
@@ -759,6 +1837,7 @@ do
 
     local function fireDragon(pos, hit)
         if not shootFunc then return end
+        if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
         local u20 = debug.getupvalue(shootFunc, idx.u20)
         local u21 = debug.getupvalue(shootFunc, idx.u21)
         local u22 = debug.getupvalue(shootFunc, idx.u22)
@@ -830,6 +1909,7 @@ do
                     if tool.Name == "Dragonstorm" then
                         fireDragon(pred, pTarget)
                     elseif tool.ToolTip == "Gun" then
+                        if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
                         pcall(function() ShootGunEvent:FireServer(pred, { pTarget }) end)
                     end
                 end
@@ -837,8 +1917,11 @@ do
         end
     end)
 
-    uiControls.GunM1Mobs = Tabs.Main:Toggle({ Title = "Bắn M1 quái", Value = _G.GunM1Mobs, Callback = Bind("GunM1Mobs") })
-    uiControls.GunM1Player = Tabs.Main:Toggle({ Title = "Bắn M1 người chơi", Value = _G.GunM1Player, Callback = Bind("GunM1Player") })
+    uiControls.GunM1Mobs = Tabs.Main:Toggle({ Title = tr("GunM1Mobs"), Value = _G.GunM1Mobs, Callback = Bind("GunM1Mobs") })
+    registerTranslatable({ ctrl = uiControls.GunM1Mobs, titleKey = "GunM1Mobs" })
+
+    uiControls.GunM1Player = Tabs.Main:Toggle({ Title = tr("GunM1Player"), Value = _G.GunM1Player, Callback = Bind("GunM1Player") })
+    registerTranslatable({ ctrl = uiControls.GunM1Player, titleKey = "GunM1Player" })
 
     -- Fruit M1 & Void Fruit M1
     local function getFruitTool()
@@ -874,6 +1957,7 @@ do
                         local r = p.Character:FindFirstChild("HumanoidRootPart")
                         local h = p.Character:FindFirstChildOfClass("Humanoid")
                         if r and h and h.Health > 0 and (r.Position - myHRP.Position).Magnitude < 500 then
+                            if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
                             local d = (r.Position - myHRP.Position).Unit
                             pcall(function() remote:FireServer(Vector3.new(d.X, d.Y, d.Z), 1, true) end)
                         end
@@ -902,6 +1986,7 @@ do
             local fruit = getFruitTool()
             local remote = fruit and fruit:FindFirstChild("LeftClickRemote")
             if remote then
+                if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
                 local combo = getFruitCombo(fruit)
                 pcall(function() remote:FireServer(voidVec, combo, true) end)
             end
@@ -909,8 +1994,11 @@ do
         end
     end)
 
-    uiControls.FruitM1 = Tabs.Main:Toggle({ Title = "Đánh thường trái ác quỷ", Value = _G.FruitM1, Callback = Bind("FruitM1") })
-    uiControls.VoidFruitM1 = Tabs.Main:Toggle({ Title = "Đánh trái ác quỷ tầm xa", Value = _G.VoidFruitM1, Callback = Bind("VoidFruitM1") })
+    uiControls.FruitM1 = Tabs.Main:Toggle({ Title = tr("FruitM1"), Value = _G.FruitM1, Callback = Bind("FruitM1") })
+    registerTranslatable({ ctrl = uiControls.FruitM1, titleKey = "FruitM1" })
+
+    uiControls.VoidFruitM1 = Tabs.Main:Toggle({ Title = tr("VoidFruitM1"), Value = _G.VoidFruitM1, Callback = Bind("VoidFruitM1") })
+    registerTranslatable({ ctrl = uiControls.VoidFruitM1, titleKey = "VoidFruitM1" })
 
     -- Auto Haki / Ken / V3 / V4 / Flee
     task.spawn(function()
@@ -994,7 +2082,7 @@ do
                                 local prm = btn:FindFirstChild("ProximityPrompt")
                                 if det and fireclickdetector then fireclickdetector(det)
                                 elseif prm and fireproximityprompt then fireproximityprompt(prm) end
-                                notifyCapri("Tự động thoát / Raid", "Đã kích hoạt triệu hồi Raid", 2.5)
+                                notifyCapri(tr("AutoFleeNotifyTitle"), tr("AutoFleeNotifyDesc"), 2.5)
                             end
                         end
                     else
@@ -1007,12 +2095,23 @@ do
         end
     end)
 
-    uiControls.AutoHaki = Tabs.Main:Toggle({ Title = "Tự bật Haki vũ trang", Value = _G.AutoHaki, Callback = Bind("AutoHaki") })
-    uiControls.AutoKen = Tabs.Main:Toggle({ Title = "Tự bật Haki quan sát", Value = _G.AutoKen, Callback = Bind("AutoKen") })
-    uiControls.AutoV3 = Tabs.Main:Toggle({ Title = "Tự bật tộc V3", Value = _G.AutoV3, Callback = Bind("AutoV3") })
-    uiControls.AutoV4 = Tabs.Main:Toggle({ Title = "Tự bật tộc V4", Value = _G.AutoV4, Callback = Bind("AutoV4") })
-    uiControls.AutoFlee = Tabs.Main:Toggle({ Title = "Tự thoát / Triệu hồi Raid", Value = _G.AutoFlee, Callback = Bind("AutoFlee") })
-    uiControls.AutoFleeHP = Tabs.Main:Slider({ Title = "Ngưỡng máu tự thoát (%)", Step = 1, Value = { Min = 1, Max = 100, Default = _G.AutoFleeHP }, Callback = Bind("AutoFleeHP") })
+    uiControls.AutoHaki = Tabs.Main:Toggle({ Title = tr("AutoHaki"), Value = _G.AutoHaki, Callback = Bind("AutoHaki") })
+    registerTranslatable({ ctrl = uiControls.AutoHaki, titleKey = "AutoHaki" })
+
+    uiControls.AutoKen = Tabs.Main:Toggle({ Title = tr("AutoKen"), Value = _G.AutoKen, Callback = Bind("AutoKen") })
+    registerTranslatable({ ctrl = uiControls.AutoKen, titleKey = "AutoKen" })
+
+    uiControls.AutoV3 = Tabs.Main:Toggle({ Title = tr("AutoV3"), Value = _G.AutoV3, Callback = Bind("AutoV3") })
+    registerTranslatable({ ctrl = uiControls.AutoV3, titleKey = "AutoV3" })
+
+    uiControls.AutoV4 = Tabs.Main:Toggle({ Title = tr("AutoV4"), Value = _G.AutoV4, Callback = Bind("AutoV4") })
+    registerTranslatable({ ctrl = uiControls.AutoV4, titleKey = "AutoV4" })
+
+    uiControls.AutoFlee = Tabs.Main:Toggle({ Title = tr("AutoFlee"), Value = _G.AutoFlee, Callback = Bind("AutoFlee") })
+    registerTranslatable({ ctrl = uiControls.AutoFlee, titleKey = "AutoFlee" })
+
+    uiControls.AutoFleeHP = Tabs.Main:Slider({ Title = tr("AutoFleeHP"), Step = 1, Value = { Min = 1, Max = 100, Default = _G.AutoFleeHP }, Callback = Bind("AutoFleeHP") })
+    registerTranslatable({ ctrl = uiControls.AutoFleeHP, titleKey = "AutoFleeHP" })
 end
 
 -- ==========================================
@@ -1020,7 +2119,7 @@ end
 -- ==========================================
 do
     uiControls.Speed_Active = Tabs.PvP:Toggle({
-        Title = "Tăng tốc chạy",
+        Title = tr("SpeedActive"),
         Value = _G.Speed_Active,
         Callback = Bind("Speed_Active", function(v)
             if not v then
@@ -1029,11 +2128,22 @@ do
             end
         end),
     })
-    uiControls.WalkSpeedValue = Tabs.PvP:Slider({ Title = "Tốc độ chạy", Step = 1, Value = { Min = 16, Max = 150, Default = _G.WalkSpeedValue }, Callback = Bind("WalkSpeedValue") })
-    uiControls.HB = Tabs.PvP:Toggle({ Title = "Mở rộng Hitbox", Value = _G.HB, Callback = Bind("HB") })
-    uiControls.Jump_Active = Tabs.PvP:Toggle({ Title = "Nút nhảy cao", Value = _G.Jump_Active, Callback = Bind("Jump_Active", function(v) JumpBtn.Visible = v end) })
-    uiControls.V4_Active = Tabs.PvP:Toggle({ Title = "Nút bật V4", Value = _G.V4_Active, Callback = Bind("V4_Active", function(v) V4Btn.Visible = v end) })
-    uiControls.SuperDash_Active = Tabs.PvP:Toggle({ Title = "Nút lướt siêu xa", Value = _G.SuperDash_Active, Callback = Bind("SuperDash_Active", function(v) DashBtn.Visible = v end) })
+    registerTranslatable({ ctrl = uiControls.Speed_Active, titleKey = "SpeedActive" })
+
+    uiControls.WalkSpeedValue = Tabs.PvP:Slider({ Title = tr("WalkSpeedValue"), Step = 1, Value = { Min = 16, Max = 150, Default = _G.WalkSpeedValue }, Callback = Bind("WalkSpeedValue") })
+    registerTranslatable({ ctrl = uiControls.WalkSpeedValue, titleKey = "WalkSpeedValue" })
+
+    uiControls.HB = Tabs.PvP:Toggle({ Title = tr("HB"), Value = _G.HB, Callback = Bind("HB") })
+    registerTranslatable({ ctrl = uiControls.HB, titleKey = "HB" })
+
+    uiControls.Jump_Active = Tabs.PvP:Toggle({ Title = tr("JumpActive"), Value = _G.Jump_Active, Callback = Bind("Jump_Active", function(v) JumpBtn.Visible = v end) })
+    registerTranslatable({ ctrl = uiControls.Jump_Active, titleKey = "JumpActive" })
+
+    uiControls.V4_Active = Tabs.PvP:Toggle({ Title = tr("V4Active"), Value = _G.V4_Active, Callback = Bind("V4_Active", function(v) V4Btn.Visible = v end) })
+    registerTranslatable({ ctrl = uiControls.V4_Active, titleKey = "V4Active" })
+
+    uiControls.SuperDash_Active = Tabs.PvP:Toggle({ Title = tr("SuperDashActive"), Value = _G.SuperDash_Active, Callback = Bind("SuperDash_Active", function(v) DashBtn.Visible = v end) })
+    registerTranslatable({ ctrl = uiControls.SuperDash_Active, titleKey = "SuperDashActive" })
 end
 
 -- ==========================================
@@ -1041,7 +2151,7 @@ end
 -- ==========================================
 do
     local aimPlayerDrop = Tabs.Player:Dropdown({
-        Title = "Chọn player",
+        Title = tr("SelectAimPlayer"),
         Values = getPlayerList(),
         Value = _G.SelectedAimPlayer,
         Callback = function(v)
@@ -1050,44 +2160,48 @@ do
         end,
     })
     uiControls.SelectedAimPlayer = aimPlayerDrop
+    registerTranslatable({ ctrl = aimPlayerDrop, titleKey = "SelectAimPlayer" })
 
-    Tabs.Player:Button({
-        Title = "Làm mới player",
+    local refreshPlayersBtn = Tabs.Player:Button({
+        Title = tr("RefreshPlayers"),
         Callback = function()
             local lst = getPlayerList()
             if aimPlayerDrop and aimPlayerDrop.Refresh then
                 pcall(function() aimPlayerDrop:Refresh(lst, true) end)
             end
-            notifyCapri("Player", "Đã quét lại danh sách người chơi (" .. tostring(#lst) .. ")", 2)
+            notifyCapri(tr("PlayerNotifyTitle"), tr("PlayerRefreshedDesc", #lst), 2)
         end,
     })
+    registerTranslatable({ ctrl = refreshPlayersBtn, titleKey = "RefreshPlayers" })
 
     uiControls.AimSelectedPlayer_Active = Tabs.Player:Toggle({
-        Title = "Aim player",
+        Title = tr("AimPlayer"),
         Value = _G.AimSelectedPlayer_Active,
         Callback = Bind("AimSelectedPlayer_Active", function(v)
             if v and (_G.SelectedAimPlayer or "") == "" then
                 _G.AimSelectedPlayer_Active = false
                 setUI("AimSelectedPlayer_Active", false)
-                notifyCapri("Aim player", "Hãy chọn player trước!", 2)
+                notifyCapri(tr("AimPlayer"), tr("SelectPlayerFirst"), 2)
             end
             _G.Aim_Active = isAnyPlayerAimEnabled()
             setUI("Aim_Active", _G.Aim_Active)
             refreshFloatingVisibility()
         end),
     })
+    registerTranslatable({ ctrl = uiControls.AimSelectedPlayer_Active, titleKey = "AimPlayer" })
 
     uiControls.AimMode = Tabs.Player:Dropdown({
-        Title = "Chế độ aim",
+        Title = tr("AimMode"),
         Values = { "Gần nhất", "Tự aim" },
         Value = (_G.AimMode == "Tự aim") and "Tự aim" or "Gần nhất",
         Callback = Bind("AimMode", function(v)
             _G.AimMode = (v == "Tự aim") and "Tự aim" or "Gần nhất"
         end),
     })
+    registerTranslatable({ ctrl = uiControls.AimMode, titleKey = "AimMode" })
 
     uiControls.SilentAim_Player = Tabs.Player:Toggle({
-        Title = "Aim ẩn người chơi",
+        Title = tr("SilentAimPlayer"),
         Value = _G.SilentAim_Player,
         Callback = Bind("SilentAim_Player", function(v)
             _G.Aim_Active = isAnyPlayerAimEnabled()
@@ -1095,19 +2209,22 @@ do
             refreshFloatingVisibility()
         end),
     })
+    registerTranslatable({ ctrl = uiControls.SilentAim_Player, titleKey = "SilentAimPlayer" })
 
     uiControls.CamLock_Player = Tabs.Player:Toggle({
-        Title = "Khóa camera người chơi",
+        Title = tr("CamLockPlayer"),
         Value = _G.CamLock_Player,
         Callback = Bind("CamLock_Player", function(v)
             CamBtn.Visible = v or _G.CamLock_Active
         end),
     })
+    registerTranslatable({ ctrl = uiControls.CamLock_Player, titleKey = "CamLockPlayer" })
 
-    local AimSettingSec = Tabs.Player:Section({ Title = "Setting aim" })
+    local AimSettingSec = Tabs.Player:Section({ Title = tr("SettingAimSection") })
+    registerTranslatable({ ctrl = AimSettingSec, titleKey = "SettingAimSection" })
 
     uiControls.SilentAimPlayerRange = AimSettingSec:Slider({
-        Title = "Tầm xa Aim mục tiêu",
+        Title = tr("SilentAimPlayerRange"),
         Step = 1,
         Value = {
             Min = 0,
@@ -1118,9 +2235,10 @@ do
             _G.SilentAimPlayerRange = math.clamp(tonumber(v) or 0, 0, 1000)
         end),
     })
+    registerTranslatable({ ctrl = uiControls.SilentAimPlayerRange, titleKey = "SilentAimPlayerRange" })
 
     uiControls.Smoothness = AimSettingSec:Slider({
-        Title = "Độ mượt khóa camera",
+        Title = tr("Smoothness"),
         Step = 0.01,
         Value = {
             Min = 0.01,
@@ -1131,9 +2249,10 @@ do
             _G.Smoothness = math.clamp(tonumber(v) or 0.15, 0.01, 1)
         end),
     })
+    registerTranslatable({ ctrl = uiControls.Smoothness, titleKey = "Smoothness" })
 
     uiControls.PredictionStrength = AimSettingSec:Slider({
-        Title = "Lực dự đoán (Prediction)",
+        Title = tr("PredictionStrength"),
         Step = 0.005,
         Value = {
             Min = 0,
@@ -1144,18 +2263,20 @@ do
             _G.PredictionStrength = math.clamp(tonumber(v) or 0.165, 0, 0.5)
         end),
     })
+    registerTranslatable({ ctrl = uiControls.PredictionStrength, titleKey = "PredictionStrength" })
 
     uiControls.AimbotMode = AimSettingSec:Dropdown({
-        Title = "Chế độ Aimbot",
+        Title = tr("AimbotMode"),
         Values = { "Zone", "360°" },
         Value = (_G.AimbotMode == "360°" or _G.Aim360) and "360°" or "Zone",
         Callback = Bind("AimbotMode", function(v)
             applyAimbotMode(v)
         end),
     })
+    registerTranslatable({ ctrl = uiControls.AimbotMode, titleKey = "AimbotMode" })
 
     uiControls.AimbotRadius = AimSettingSec:Slider({
-        Title = "Bán kính vòng tròn (Zone)",
+        Title = tr("AimbotRadius"),
         Step = 1,
         Value = {
             Min = 20,
@@ -1168,29 +2289,45 @@ do
             _G.FOV = r
         end),
     })
+    registerTranslatable({ ctrl = uiControls.AimbotRadius, titleKey = "AimbotRadius" })
 end
 
 -- ==========================================
 -- SIÊU BÁ KHÍ & NÚT TAB
 -- ==========================================
-uiControls.KA = Tabs.Super:Toggle({ Title = "Kill Aura", Value = _G.KA, Callback = Bind("KA") })
-uiControls.SuperHB = Tabs.Super:Toggle({ Title = "Hitbox xe tải", Value = _G.SuperHB, Callback = Bind("SuperHB") })
-uiControls.SilentAim_NPC = Tabs.Super:Toggle({ Title = "Aim ẩn NPC / Quái", Value = _G.SilentAim_NPC, Callback = Bind("SilentAim_NPC") })
-uiControls.FastAttack = Tabs.Super:Toggle({ Title = "Đánh nhanh (CommF)", Value = _G.FastAttack, Callback = Bind("FastAttack") })
+uiControls.KA = Tabs.Super:Toggle({ Title = tr("KA"), Value = _G.KA, Callback = Bind("KA") })
+registerTranslatable({ ctrl = uiControls.KA, titleKey = "KA" })
 
-uiControls.ESP = Tabs.Utility:Toggle({ Title = "ESP + Khoảng cách", Value = _G.ESP, Callback = Bind("ESP") })
-uiControls.LockButtons = Tabs.Utility:Toggle({ Title = "Khóa vị trí nút nổi", Value = _G.LockButtons, Callback = Bind("LockButtons") })
+uiControls.SuperHB = Tabs.Super:Toggle({ Title = tr("SuperHB"), Value = _G.SuperHB, Callback = Bind("SuperHB") })
+registerTranslatable({ ctrl = uiControls.SuperHB, titleKey = "SuperHB" })
+
+uiControls.SilentAim_NPC = Tabs.Super:Toggle({ Title = tr("SilentAimNPC"), Value = _G.SilentAim_NPC, Callback = Bind("SilentAim_NPC") })
+registerTranslatable({ ctrl = uiControls.SilentAim_NPC, titleKey = "SilentAimNPC" })
+
+uiControls.FastAttack = Tabs.Super:Toggle({ Title = tr("FastAttackCommF"), Value = _G.FastAttack, Callback = Bind("FastAttack") })
+registerTranslatable({ ctrl = uiControls.FastAttack, titleKey = "FastAttackCommF" })
+
+uiControls.ESP = Tabs.Utility:Toggle({ Title = tr("ESP"), Value = _G.ESP, Callback = Bind("ESP") })
+registerTranslatable({ ctrl = uiControls.ESP, titleKey = "ESP" })
+
+uiControls.LockButtons = Tabs.Utility:Toggle({ Title = tr("LockButtons"), Value = _G.LockButtons, Callback = Bind("LockButtons") })
+registerTranslatable({ ctrl = uiControls.LockButtons, titleKey = "LockButtons" })
+
 uiControls.CamLock_Active = Tabs.Utility:Toggle({
-    Title = "Dùng nút khóa nổi",
+    Title = tr("CamLockActive"),
     Value = _G.CamLock_Active,
     Callback = Bind("CamLock_Active", function(v)
         CamBtn.Visible = v or _G.CamLock_Player
         if not v then _G.CamLock_Player = false; setUI("CamLock_Player", false) end
     end),
 })
-uiControls.ShowZone = Tabs.Utility:Toggle({ Title = "Hiện vùng Zone", Value = _G.ShowZone, Callback = Bind("ShowZone", function(v) ZoneDragButton.Visible = v and not is360Mode() end) })
+registerTranslatable({ ctrl = uiControls.CamLock_Active, titleKey = "CamLockActive" })
+
+uiControls.ShowZone = Tabs.Utility:Toggle({ Title = tr("ShowZone"), Value = _G.ShowZone, Callback = Bind("ShowZone", function(v) ZoneDragButton.Visible = v and not is360Mode() end) })
+registerTranslatable({ ctrl = uiControls.ShowZone, titleKey = "ShowZone" })
+
 uiControls.Aim_Active = Tabs.Utility:Toggle({
-    Title = "Dùng nút Aim nổi",
+    Title = tr("AimActive"),
     Value = _G.Aim_Active,
     Callback = Bind("Aim_Active", function(v)
         local aimOn = isAnyPlayerAimEnabled()
@@ -1204,13 +2341,16 @@ uiControls.Aim_Active = Tabs.Utility:Toggle({
         end
     end),
 })
-Tabs.Utility:Button({
-    Title = "Lưu cài đặt",
+registerTranslatable({ ctrl = uiControls.Aim_Active, titleKey = "AimActive" })
+
+local saveUtilityBtn = Tabs.Utility:Button({
+    Title = tr("SaveSettingsBtn"),
     Callback = function()
         SaveCapriConfig()
-        notifyCapri("Capri Hub", "Đã lưu cài đặt!", 2)
+        notifyCapri("Capri Hub", tr("SavedSettingsDesc"), 2)
     end,
 })
+registerTranslatable({ ctrl = saveUtilityBtn, titleKey = "SaveSettingsBtn" })
 
 if is360Mode() then
     applyAimbotMode("360°")
@@ -1333,22 +2473,30 @@ do
 
             local c = cache[plr]
             if not c or tick() - c.t > 5 then
-                c = { lvl = "?", fruit = "Không có", bty = 0, team = "Không rõ", col = Color3.new(1, 1, 1), t = tick() }
+                c = { lvl = "?", fruitRaw = nil, bty = 0, teamRaw = nil, t = tick() }
                 pcall(function() c.lvl = plr.Data.Level.Value end)
-                pcall(function() c.fruit = plr.Data.DevilFruit.Value end)
+                pcall(function() c.fruitRaw = plr.Data.DevilFruit.Value end)
                 pcall(function() c.bty = plr.leaderstats["Bounty/Honor"].Value end)
                 if plr.Team then
-                    c.team = plr.Team.Name == "Marines" and "Hải quân" or "Hải tặc"
-                    c.col = plr.Team.Name == "Marines" and Color3.fromRGB(0, 170, 255) or Color3.fromRGB(255, 70, 70)
+                    c.teamRaw = plr.Team.Name
                 end
                 cache[plr] = c
             end
+
+            local teamText = tr("EspUnknown")
+            if c.teamRaw == "Marines" then
+                teamText = tr("EspMarine")
+            elseif c.teamRaw == "Pirates" then
+                teamText = tr("EspPirate")
+            end
+            local fruitText = (c.fruitRaw and tostring(c.fruitRaw) ~= "" and tostring(c.fruitRaw) ~= "None" and tostring(c.fruitRaw) ~= "Không có")
+                and tostring(c.fruitRaw) or tr("EspNoFruit")
 
             local dist = math.floor((hrp.Position - myRoot.Position).Magnitude)
             local hpPct = math.floor((hum.Health / hum.MaxHealth) * 100)
             o.label.TextSize = tonumber(_G.RJR_ESP_TextSize) or 14
 
-            local showBar = _G.RJR_ESP_Layout == "Kiểu thanh máu"
+            local showBar = (_G.RJR_ESP_Layout == "Kiểu thanh máu") or (_G.RJR_ESP_Layout == "Health bar")
             o.bar.Visible = showBar
             if showBar then
                 o.fill.Size = UDim2.new(math.clamp(hpPct / 100, 0, 1), 0, 1, 0)
@@ -1358,7 +2506,7 @@ do
             local showAv = _G.RJR_ESP_Avatar and o.avatar.Image ~= ""
             o.avatar.Visible = showAv
             if showAv then
-                local isLeft = _G.RJR_ESP_AvatarSide == "Trái"
+                local isLeft = (_G.RJR_ESP_AvatarSide == "Trái") or (_G.RJR_ESP_AvatarSide == "Left")
                 o.avatar.AnchorPoint = Vector2.new(isLeft and 0 or 1, 0.5)
                 o.avatar.Position = UDim2.new(isLeft and 0 or 1, isLeft and 4 or -4, 0.5, 0)
                 o.label.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -1372,22 +2520,22 @@ do
 
             local lines = {}
             if _G.RJR_ESP_Name then
-                table.insert(lines, "[" .. c.team .. "] <font color=\"" .. colToRgb(hexToCol(_G.RJR_ESP_NameColor)) .. "\">" .. plr.Name .. "</font>")
+                table.insert(lines, "[" .. teamText .. "] <font color=\"" .. colToRgb(hexToCol(_G.RJR_ESP_NameColor)) .. "\">" .. plr.Name .. "</font>")
             end
             if _G.RJR_ESP_Level then
                 table.insert(lines, "<font color=\"" .. colToRgb(hexToCol(_G.RJR_ESP_LevelColor)) .. "\">Lv." .. tostring(c.lvl) .. "</font>")
             end
             if _G.RJR_ESP_Fruit then
-                table.insert(lines, "<font color=\"" .. colToRgb(hexToCol(_G.RJR_ESP_FruitColor)) .. "\">Trái: " .. tostring(c.fruit) .. "</font>")
+                table.insert(lines, "<font color=\"" .. colToRgb(hexToCol(_G.RJR_ESP_FruitColor)) .. "\">" .. tr("EspFruitPrefix") .. fruitText .. "</font>")
             end
             if _G.RJR_ESP_Bounty then
-                table.insert(lines, "<font color=\"" .. colToRgb(hexToCol(_G.RJR_ESP_BountyColor)) .. "\">Truy nã: " .. fmtBounty(c.bty) .. "</font>")
+                table.insert(lines, "<font color=\"" .. colToRgb(hexToCol(_G.RJR_ESP_BountyColor)) .. "\">" .. tr("EspBountyPrefix") .. fmtBounty(c.bty) .. "</font>")
             end
             if _G.RJR_ESP_Distance then
                 table.insert(lines, "<font color=\"" .. colToRgb(hexToCol(_G.RJR_ESP_DistanceColor)) .. "\">" .. tostring(dist) .. "m</font>")
             end
             if _G.RJR_ESP_HP and not showBar then
-                table.insert(lines, "<font color=\"" .. colToRgb(hexToCol(_G.RJR_ESP_HPColor)) .. "\">Máu " .. tostring(hpPct) .. "%</font>")
+                table.insert(lines, "<font color=\"" .. colToRgb(hexToCol(_G.RJR_ESP_HPColor)) .. "\">" .. tr("EspHpPrefix") .. tostring(hpPct) .. "%</font>")
             end
             o.label.Text = table.concat(lines, "\n")
 
@@ -1426,26 +2574,52 @@ do
 
     Players.PlayerRemoving:Connect(function(p) removeOne(p); cache[p] = nil end)
 
-    uiControls.RJR_ESPEnabled = Tabs.ESP:Toggle({ Title = "Bật ESP", Value = _G.RJR_ESPEnabled, Callback = Bind("RJR_ESPEnabled", setRJRESP) })
-    uiControls.RJR_ESP_Name = Tabs.ESP:Toggle({ Title = "Hiện tên", Value = _G.RJR_ESP_Name, Callback = Bind("RJR_ESP_Name") })
-    uiControls.RJR_ESP_Level = Tabs.ESP:Toggle({ Title = "Hiện cấp độ", Value = _G.RJR_ESP_Level, Callback = Bind("RJR_ESP_Level") })
-    uiControls.RJR_ESP_Bounty = Tabs.ESP:Toggle({ Title = "Hiện truy nã", Value = _G.RJR_ESP_Bounty, Callback = Bind("RJR_ESP_Bounty") })
-    uiControls.RJR_ESP_Fruit = Tabs.ESP:Toggle({ Title = "Hiện trái ác quỷ", Value = _G.RJR_ESP_Fruit, Callback = Bind("RJR_ESP_Fruit") })
-    uiControls.RJR_ESP_Distance = Tabs.ESP:Toggle({ Title = "Hiện khoảng cách", Value = _G.RJR_ESP_Distance, Callback = Bind("RJR_ESP_Distance") })
-    uiControls.RJR_ESP_HP = Tabs.ESP:Toggle({ Title = "Hiện máu", Value = _G.RJR_ESP_HP, Callback = Bind("RJR_ESP_HP") })
-    uiControls.RJR_ESP_Highlight = Tabs.ESP:Toggle({ Title = "Làm nổi bật người chơi", Value = _G.RJR_ESP_Highlight, Callback = Bind("RJR_ESP_Highlight") })
-    Tabs.ESP:Colorpicker({ Title = "Màu làm nổi bật", Default = hexToCol(_G.RJR_ESP_HighlightColor), Callback = function(c) saveCol("RJR_ESP_HighlightColor", c) end })
+    local espToggleSpecs = {
+        { "RJR_ESPEnabled", "RJR_ESPEnabled", setRJRESP },
+        { "RJR_ESP_Name", "RJR_ESP_Name" },
+        { "RJR_ESP_Level", "RJR_ESP_Level" },
+        { "RJR_ESP_Bounty", "RJR_ESP_Bounty" },
+        { "RJR_ESP_Fruit", "RJR_ESP_Fruit" },
+        { "RJR_ESP_Distance", "RJR_ESP_Distance" },
+        { "RJR_ESP_HP", "RJR_ESP_HP" },
+        { "RJR_ESP_Highlight", "RJR_ESP_Highlight" },
+    }
+    for _, sp in ipairs(espToggleSpecs) do
+        local key, tKey, cb = sp[1], sp[2], sp[3]
+        uiControls[key] = Tabs.ESP:Toggle({ Title = tr(tKey), Value = _G[key], Callback = Bind(key, cb) })
+        registerTranslatable({ ctrl = uiControls[key], titleKey = tKey })
+    end
+
+    local hlColorPicker = Tabs.ESP:Colorpicker({ Title = tr("RJR_ESP_HighlightColor"), Default = hexToCol(_G.RJR_ESP_HighlightColor), Callback = function(c) saveCol("RJR_ESP_HighlightColor", c) end })
+    registerTranslatable({ ctrl = hlColorPicker, titleKey = "RJR_ESP_HighlightColor" })
+
     Tabs.ESP:Divider()
-    uiControls.RJR_ESP_Layout = Tabs.ESP:Dropdown({ Title = "Kiểu ESP", Values = { "Cổ điển", "Kiểu thanh máu" }, Value = _G.RJR_ESP_Layout, Callback = Bind("RJR_ESP_Layout") })
-    uiControls.RJR_ESP_Avatar = Tabs.ESP:Toggle({ Title = "Hiện ảnh đại diện", Value = _G.RJR_ESP_Avatar, Callback = Bind("RJR_ESP_Avatar") })
-    uiControls.RJR_ESP_AvatarSide = Tabs.ESP:Dropdown({ Title = "Vị trí ảnh đại diện", Values = { "Trái", "Phải" }, Value = _G.RJR_ESP_AvatarSide, Callback = Bind("RJR_ESP_AvatarSide") })
-    Tabs.ESP:Colorpicker({ Title = "Màu tên", Default = hexToCol(_G.RJR_ESP_NameColor), Callback = function(c) saveCol("RJR_ESP_NameColor", c) end })
-    Tabs.ESP:Colorpicker({ Title = "Màu cấp độ", Default = hexToCol(_G.RJR_ESP_LevelColor), Callback = function(c) saveCol("RJR_ESP_LevelColor", c) end })
-    Tabs.ESP:Colorpicker({ Title = "Màu truy nã", Default = hexToCol(_G.RJR_ESP_BountyColor), Callback = function(c) saveCol("RJR_ESP_BountyColor", c) end })
-    Tabs.ESP:Colorpicker({ Title = "Màu trái ác quỷ", Default = hexToCol(_G.RJR_ESP_FruitColor), Callback = function(c) saveCol("RJR_ESP_FruitColor", c) end })
-    Tabs.ESP:Colorpicker({ Title = "Màu khoảng cách", Default = hexToCol(_G.RJR_ESP_DistanceColor), Callback = function(c) saveCol("RJR_ESP_DistanceColor", c) end })
-    Tabs.ESP:Colorpicker({ Title = "Màu máu", Default = hexToCol(_G.RJR_ESP_HPColor), Callback = function(c) saveCol("RJR_ESP_HPColor", c) end })
-    uiControls.RJR_ESP_TextSize = Tabs.ESP:Slider({ Title = "Cỡ chữ ESP", Step = 1, Value = { Min = 8, Max = 32, Default = _G.RJR_ESP_TextSize }, Callback = Bind("RJR_ESP_TextSize") })
+
+    uiControls.RJR_ESP_Layout = Tabs.ESP:Dropdown({ Title = tr("RJR_ESP_Layout"), Values = { "Cổ điển", "Kiểu thanh máu" }, Value = _G.RJR_ESP_Layout, Callback = Bind("RJR_ESP_Layout") })
+    registerTranslatable({ ctrl = uiControls.RJR_ESP_Layout, titleKey = "RJR_ESP_Layout" })
+
+    uiControls.RJR_ESP_Avatar = Tabs.ESP:Toggle({ Title = tr("RJR_ESP_Avatar"), Value = _G.RJR_ESP_Avatar, Callback = Bind("RJR_ESP_Avatar") })
+    registerTranslatable({ ctrl = uiControls.RJR_ESP_Avatar, titleKey = "RJR_ESP_Avatar" })
+
+    uiControls.RJR_ESP_AvatarSide = Tabs.ESP:Dropdown({ Title = tr("RJR_ESP_AvatarSide"), Values = { "Trái", "Phải" }, Value = _G.RJR_ESP_AvatarSide, Callback = Bind("RJR_ESP_AvatarSide") })
+    registerTranslatable({ ctrl = uiControls.RJR_ESP_AvatarSide, titleKey = "RJR_ESP_AvatarSide" })
+
+    local espColorSpecs = {
+        { "RJR_ESP_NameColor", "RJR_ESP_NameColor" },
+        { "RJR_ESP_LevelColor", "RJR_ESP_LevelColor" },
+        { "RJR_ESP_BountyColor", "RJR_ESP_BountyColor" },
+        { "RJR_ESP_FruitColor", "RJR_ESP_FruitColor" },
+        { "RJR_ESP_DistanceColor", "RJR_ESP_DistanceColor" },
+        { "RJR_ESP_HPColor", "RJR_ESP_HPColor" },
+    }
+    for _, cs in ipairs(espColorSpecs) do
+        local key, tKey = cs[1], cs[2]
+        local cp = Tabs.ESP:Colorpicker({ Title = tr(tKey), Default = hexToCol(_G[key]), Callback = function(c) saveCol(key, c) end })
+        registerTranslatable({ ctrl = cp, titleKey = tKey })
+    end
+
+    uiControls.RJR_ESP_TextSize = Tabs.ESP:Slider({ Title = tr("RJR_ESP_TextSize"), Step = 1, Value = { Min = 8, Max = 32, Default = _G.RJR_ESP_TextSize }, Callback = Bind("RJR_ESP_TextSize") })
+    registerTranslatable({ ctrl = uiControls.RJR_ESP_TextSize, titleKey = "RJR_ESP_TextSize" })
 
     if _G.RJR_ESPEnabled then setRJRESP(true) end
 end
@@ -1460,15 +2634,22 @@ local function runCommF(...)
         if cf then cf:InvokeServer(unpack(args)) end
     end)
 end
-Tabs.Shop:Button({ Title = "Đặt lại chỉ số", Icon = "refresh-cw", Callback = function() runCommF("BlackbeardReward", "Refund", "2") end })
-Tabs.Shop:Button({ Title = "Đổi tộc ngẫu nhiên", Icon = "shuffle", Callback = function() runCommF("BlackbeardReward", "Reroll", "2") end })
-Tabs.Shop:Button({ Title = "Chuyển sang Hải Tặc", Icon = "anchor", Callback = function() runCommF("SetTeam", "Pirates") end })
-Tabs.Shop:Button({ Title = "Chuyển sang Hải Quân", Icon = "shield", Callback = function() runCommF("SetTeam", "Marines") end })
-Tabs.Shop:Button({ Title = "Đổi tộc Ghoul", Icon = "moon", Callback = function() runCommF("Ectoplasm", "Change", 4) end })
-Tabs.Shop:Button({ Title = "Đổi tộc Cyborg", Icon = "cpu", Callback = function() runCommF("CyborgTrainer", "Buy") end })
+
+local shopButtons = {
+    { "RefundStats", "refresh-cw", function() runCommF("BlackbeardReward", "Refund", "2") end },
+    { "RerollRace", "shuffle", function() runCommF("BlackbeardReward", "Reroll", "2") end },
+    { "SwitchPirates", "anchor", function() runCommF("SetTeam", "Pirates") end },
+    { "SwitchMarines", "shield", function() runCommF("SetTeam", "Marines") end },
+    { "SwitchGhoul", "moon", function() runCommF("Ectoplasm", "Change", 4) end },
+    { "SwitchCyborg", "cpu", function() runCommF("CyborgTrainer", "Buy") end },
+}
+for _, sb in ipairs(shopButtons) do
+    local btn = Tabs.Shop:Button({ Title = tr(sb[1]), Icon = sb[2], Callback = sb[3] })
+    registerTranslatable({ ctrl = btn, titleKey = sb[1] })
+end
 
 -- ==========================================
--- DỊCH CHUYỂN TAB
+-- DỊCH CHUYỂN (TELEPORT) TAB
 -- ==========================================
 do
     local activeTw = nil
@@ -1539,33 +2720,37 @@ do
         end)
     end
 
-    local pDrop = Tabs.Teleport:Dropdown({ Title = "Chọn người chơi mục tiêu", Values = getPlayerList(), Value = _G.SelectPly, Callback = function(v) _G.SelectPly = v or "" end })
-    Tabs.Teleport:Button({ Title = "Làm mới danh sách người chơi", Callback = function()
+    local pDrop = Tabs.Teleport:Dropdown({ Title = tr("SelectTargetPlayer"), Values = getPlayerList(), Value = _G.SelectPly, Callback = function(v) _G.SelectPly = v or "" end })
+    registerTranslatable({ ctrl = pDrop, titleKey = "SelectTargetPlayer" })
+
+    local refreshTpBtn = Tabs.Teleport:Button({ Title = tr("RefreshPlayerList"), Callback = function()
         local lst = getPlayerList()
         if pDrop and pDrop.Refresh then pcall(function() pDrop:Refresh(lst, true) end) end
-        notifyCapri("Dịch chuyển", "Đã làm mới danh sách", 1.5)
+        notifyCapri(tr("TpTitle"), tr("ListRefreshedDesc"), 1.5)
     end })
-    Tabs.Teleport:Toggle({ Title = "Quan sát người chơi", Value = _G.SpectatePlys, Callback = function(v)
-        _G.SpectatePlys = v
-        if v and (_G.SelectPly or "") == "" then _G.SpectatePlys = false; notifyCapri("Dịch chuyển", "Hãy chọn người chơi trước", 2); return end
+    registerTranslatable({ ctrl = refreshTpBtn, titleKey = "RefreshPlayerList" })
+
+    uiControls.SpectatePlys = Tabs.Teleport:Toggle({ Title = tr("SpectatePlayer"), Value = _G.SpectatePlys, Callback = Bind("SpectatePlys", function(v)
+        if v and (_G.SelectPly or "") == "" then _G.SpectatePlys = false; setUI("SpectatePlys", false); notifyCapri(tr("TpTitle"), tr("SelectPlayerFirstShort"), 2); return end
         if v then
             task.spawn(function()
                 repeat
                     task.wait(0.1)
                     local p = Players:FindFirstChild(_G.SelectPly or "")
                     local h = p and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-                    if not h or h.Health <= 0 then _G.SpectatePlys = false; break end
+                    if not h or h.Health <= 0 then _G.SpectatePlys = false; setUI("SpectatePlys", false); break end
                     Camera.CameraSubject = h
                 until not _G.SpectatePlys
                 local mh = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
                 if mh then Camera.CameraSubject = mh end
             end)
         end
-    end })
-    Tabs.Teleport:Toggle({ Title = "Bay mượt tới người chơi", Value = _G.TeleportPly, Callback = function(v)
-        _G.TeleportPly = v
+    end) })
+    registerTranslatable({ ctrl = uiControls.SpectatePlys, titleKey = "SpectatePlayer" })
+
+    uiControls.TeleportPly = Tabs.Teleport:Toggle({ Title = tr("TweenToPlayer"), Value = _G.TeleportPly, Callback = Bind("TeleportPly", function(v)
         if tpConn then tpConn:Disconnect(); tpConn = nil end
-        if v and (_G.SelectPly or "") == "" then _G.TeleportPly = false; notifyCapri("Dịch chuyển", "Hãy chọn người chơi trước", 2); return end
+        if v and (_G.SelectPly or "") == "" then _G.TeleportPly = false; setUI("TeleportPly", false); notifyCapri(tr("TpTitle"), tr("SelectPlayerFirstShort"), 2); return end
         if v then
             tpConn = RunService.Stepped:Connect(function()
                 if not _G.TeleportPly then return end
@@ -1576,47 +2761,60 @@ do
         else
             cancelTw()
         end
-    end })
-    Tabs.Teleport:Toggle({ Title = "Bám mục tiêu (Lock 2)", Value = _G.Lock2, Callback = function(v)
-        _G.Lock2 = v
+    end) })
+    registerTranslatable({ ctrl = uiControls.TeleportPly, titleKey = "TweenToPlayer" })
+
+    uiControls.Lock2 = Tabs.Teleport:Toggle({ Title = tr("Lock2"), Value = _G.Lock2, Callback = Bind("Lock2", function(v)
         if v then
-            if (_G.SelectPly or "") == "" then _G.Lock2 = false; notifyCapri("Dịch chuyển", "Hãy chọn người chơi trước", 2); return end
-            _G.TweenNearest = false; startChase("player")
+            if (_G.SelectPly or "") == "" then _G.Lock2 = false; setUI("Lock2", false); notifyCapri(tr("TpTitle"), tr("SelectPlayerFirstShort"), 2); return end
+            _G.TweenNearest = false; setUI("TweenNearest", false); startChase("player")
         else stopChase() end
-        SaveCapriConfig()
-    end })
-    Tabs.Teleport:Toggle({ Title = "Bám người chơi gần nhất", Value = _G.TweenNearest, Callback = function(v)
-        _G.TweenNearest = v
-        if v then _G.Lock2 = false; startChase("nearest") else stopChase() end
-        SaveCapriConfig()
-    end })
-    Tabs.Teleport:Slider({ Title = "Tốc độ bay (Tween Speed)", Step = 5, Value = { Min = 0, Max = 500, Default = _G.TweenSpeed }, Callback = Bind("TweenSpeed") })
-    Tabs.Teleport:Input({ Title = "Độ lệch X", Value = tostring(_G.TeleportOffsetX), Callback = function(v) _G.TeleportOffsetX = math.clamp(tonumber(v) or 0, -3000, 3000); SaveCapriConfig() end })
-    Tabs.Teleport:Input({ Title = "Độ lệch Y", Value = tostring(_G.TeleportOffsetY), Callback = function(v) _G.TeleportOffsetY = math.clamp(tonumber(v) or 0, -3000, 3000); SaveCapriConfig() end })
-    Tabs.Teleport:Input({ Title = "Độ lệch Z", Value = tostring(_G.TeleportOffsetZ), Callback = function(v) _G.TeleportOffsetZ = math.clamp(tonumber(v) or 0, -3000, 3000); SaveCapriConfig() end })
+    end) })
+    registerTranslatable({ ctrl = uiControls.Lock2, titleKey = "Lock2" })
+
+    uiControls.TweenNearest = Tabs.Teleport:Toggle({ Title = tr("TweenNearest"), Value = _G.TweenNearest, Callback = Bind("TweenNearest", function(v)
+        if v then _G.Lock2 = false; setUI("Lock2", false); startChase("nearest") else stopChase() end
+    end) })
+    registerTranslatable({ ctrl = uiControls.TweenNearest, titleKey = "TweenNearest" })
+
+    local tweenSpeedSlider = Tabs.Teleport:Slider({ Title = tr("TweenSpeed"), Step = 5, Value = { Min = 0, Max = 500, Default = _G.TweenSpeed }, Callback = Bind("TweenSpeed") })
+    registerTranslatable({ ctrl = tweenSpeedSlider, titleKey = "TweenSpeed" })
+
+    local offXInput = Tabs.Teleport:Input({ Title = tr("OffsetX"), Value = tostring(_G.TeleportOffsetX), Callback = function(v) _G.TeleportOffsetX = math.clamp(tonumber(v) or 0, -3000, 3000); SaveCapriConfig() end })
+    registerTranslatable({ ctrl = offXInput, titleKey = "OffsetX" })
+
+    local offYInput = Tabs.Teleport:Input({ Title = tr("OffsetY"), Value = tostring(_G.TeleportOffsetY), Callback = function(v) _G.TeleportOffsetY = math.clamp(tonumber(v) or 0, -3000, 3000); SaveCapriConfig() end })
+    registerTranslatable({ ctrl = offYInput, titleKey = "OffsetY" })
+
+    local offZInput = Tabs.Teleport:Input({ Title = tr("OffsetZ"), Value = tostring(_G.TeleportOffsetZ), Callback = function(v) _G.TeleportOffsetZ = math.clamp(tonumber(v) or 0, -3000, 3000); SaveCapriConfig() end })
+    registerTranslatable({ ctrl = offZInput, titleKey = "OffsetZ" })
 
     local points = World2 and {
-        ["Mansion (Sea 2)"] = Vector3.new(-390, 332, 673),
-        ["Phòng Swan"] = Vector3.new(2285, 15, 905),
-        ["Trong tàu (Ship Inside)"] = Vector3.new(923, 126, 32852),
-        ["Ngoài tàu (Ship Outside)"] = Vector3.new(-6509, 83, -133),
+        { staticName = "Mansion (Sea 2)", pos = Vector3.new(-390, 332, 673) },
+        { titleKey = "SwanRoom", pos = Vector3.new(2285, 15, 905) },
+        { titleKey = "ShipInside", pos = Vector3.new(923, 126, 32852) },
+        { titleKey = "ShipOutside", pos = Vector3.new(-6509, 83, -133) },
     } or (World3 and {
-        ["Castle On The Sea"] = Vector3.new(-4999.45, 314.56, -3010.54),
-        ["Floating Turtle"] = Vector3.new(-11352.54, 331.77, -10368.93),
-        ["Mansion (Sea 3)"] = Vector3.new(-12592.93, 336.96, -7470.36),
-        ["Hydra"] = Vector3.new(5404.45, 1004.13, 506.21),
+        { staticName = "Castle On The Sea", pos = Vector3.new(-4999.45, 314.56, -3010.54) },
+        { staticName = "Floating Turtle", pos = Vector3.new(-11352.54, 331.77, -10368.93) },
+        { staticName = "Mansion (Sea 3)", pos = Vector3.new(-12592.93, 336.96, -7470.36) },
+        { staticName = "Hydra", pos = Vector3.new(5404.45, 1004.13, 506.21) },
     } or {})
 
-    for name, pos in pairs(points) do
-        Tabs.Teleport:Button({ Title = name, Icon = "map", Callback = function()
+    for _, pt in ipairs(points) do
+        local initialTitle = pt.staticName or tr(pt.titleKey)
+        local tpBtn = Tabs.Teleport:Button({ Title = initialTitle, Icon = "map", Callback = function()
             local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
             if hrp then
                 setCollide(false)
                 hrp.AssemblyLinearVelocity = Vector3.zero
-                hrp.CFrame = CFrame.new(pos)
-                task.delay(0.1, function() runCommF("requestEntrance", pos) end)
+                hrp.CFrame = CFrame.new(pt.pos)
+                task.delay(0.1, function() runCommF("requestEntrance", pt.pos) end)
             end
         end })
+        if pt.titleKey then
+            registerTranslatable({ ctrl = tpBtn, titleKey = pt.titleKey })
+        end
     end
 end
 
@@ -1625,25 +2823,35 @@ end
 -- ==========================================
 do
     local jumpConn, noclipConn, walkWaterT, remWaterT, clickJumpConn, bringConn, soruT
-    Tabs.Misc:Input({ Title = "Mức tốc độ chạy", Value = tostring(_G.translateSpeed), Callback = function(v) local n = tonumber(v); if n then _G.translateSpeed = math.clamp(n, 1, 2000); SaveCapriConfig() end end })
-    Tabs.Misc:Toggle({ Title = "Tăng tốc độ chạy", Value = _G.translateAccel, Callback = Bind("translateAccel", function(v)
+
+    local transSpeedInput = Tabs.Misc:Input({ Title = tr("TranslateSpeed"), Value = tostring(_G.translateSpeed), Callback = function(v) local n = tonumber(v); if n then _G.translateSpeed = math.clamp(n, 1, 2000); SaveCapriConfig() end end })
+    registerTranslatable({ ctrl = transSpeedInput, titleKey = "TranslateSpeed" })
+
+    uiControls.translateAccel = Tabs.Misc:Toggle({ Title = tr("TranslateAccel"), Value = _G.translateAccel, Callback = Bind("translateAccel", function(v)
         if not v then local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid"); if h then h.WalkSpeed = 16 end end
     end) })
+    registerTranslatable({ ctrl = uiControls.translateAccel, titleKey = "TranslateAccel" })
+
     RunService.RenderStepped:Connect(function()
         if _G.translateAccel then
             local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
             if h and h.Health > 0 then h.WalkSpeed = math.clamp(_G.translateSpeed or 50, 1, 2000) end
         end
     end)
-    Tabs.Misc:Input({ Title = "Chiều cao nhảy", Value = tostring(_G.jumpHeight), Callback = function(v) local n = tonumber(v); if n then _G.jumpHeight = math.clamp(n, 50, 500); SaveCapriConfig() end end })
-    Tabs.Misc:Toggle({ Title = "Nhảy cao", Value = _G.jumpEnabled, Callback = Bind("jumpEnabled", function(v)
+
+    local jumpHeightInput = Tabs.Misc:Input({ Title = tr("JumpHeight"), Value = tostring(_G.jumpHeight), Callback = function(v) local n = tonumber(v); if n then _G.jumpHeight = math.clamp(n, 50, 500); SaveCapriConfig() end end })
+    registerTranslatable({ ctrl = jumpHeightInput, titleKey = "JumpHeight" })
+
+    uiControls.jumpEnabled = Tabs.Misc:Toggle({ Title = tr("JumpEnabled"), Value = _G.jumpEnabled, Callback = Bind("jumpEnabled", function(v)
         local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
         if h then
             if h.UseJumpPower then h.JumpPower = v and (_G.jumpHeight or 50) or 50
             else h.JumpHeight = v and (_G.jumpHeight or 50) or 7.2 end
         end
     end) })
-    Tabs.Misc:Toggle({ Title = "Nhảy vô hạn", Value = _G.InfiniteJump, Callback = Bind("InfiniteJump", function(v)
+    registerTranslatable({ ctrl = uiControls.jumpEnabled, titleKey = "JumpEnabled" })
+
+    uiControls.InfiniteJump = Tabs.Misc:Toggle({ Title = tr("InfiniteJump"), Value = _G.InfiniteJump, Callback = Bind("InfiniteJump", function(v)
         if jumpConn then jumpConn:Disconnect(); jumpConn = nil end
         if v then
             jumpConn = UserInputService.JumpRequest:Connect(function()
@@ -1658,7 +2866,9 @@ do
             end)
         end
     end) })
-    Tabs.Misc:Toggle({ Title = "Đi xuyên vật thể (Noclip)", Value = _G.Noclip, Callback = Bind("Noclip", function(v)
+    registerTranslatable({ ctrl = uiControls.InfiniteJump, titleKey = "InfiniteJump" })
+
+    uiControls.Noclip = Tabs.Misc:Toggle({ Title = tr("Noclip"), Value = _G.Noclip, Callback = Bind("Noclip", function(v)
         if noclipConn then noclipConn:Disconnect(); noclipConn = nil end
         if v then
             noclipConn = RunService.Stepped:Connect(function()
@@ -1668,13 +2878,17 @@ do
             end)
         end
     end) })
-    Tabs.Misc:Slider({ Title = "Độ xa camera", Step = 10, Value = { Min = 1, Max = 10000, Default = (_G.currentZoom and _G.currentZoom > 0) and _G.currentZoom or 128 }, Callback = function(v)
+    registerTranslatable({ ctrl = uiControls.Noclip, titleKey = "Noclip" })
+
+    local camZoomSlider = Tabs.Misc:Slider({ Title = tr("CameraZoom"), Step = 10, Value = { Min = 1, Max = 10000, Default = (_G.currentZoom and _G.currentZoom > 0) and _G.currentZoom or 128 }, Callback = function(v)
         _G.currentZoom = v
         LocalPlayer.CameraMinZoomDistance = 0.5
         LocalPlayer.CameraMaxZoomDistance = (v > 0) and v or 128
         SaveCapriConfig()
     end })
-    Tabs.Misc:Toggle({ Title = "Né không hồi chiêu", Value = _G.DodgeNoCooldown, Callback = Bind("DodgeNoCooldown", function(v)
+    registerTranslatable({ ctrl = camZoomSlider, titleKey = "CameraZoom" })
+
+    uiControls.DodgeNoCooldown = Tabs.Misc:Toggle({ Title = tr("DodgeNoCooldown"), Value = _G.DodgeNoCooldown, Callback = Bind("DodgeNoCooldown", function(v)
         if v and getgc and getupvalues and setupvalue then
             task.spawn(function()
                 while _G.DodgeNoCooldown do
@@ -1694,7 +2908,9 @@ do
             end)
         end
     end) })
-    Tabs.Misc:Toggle({ Title = "Tăng độ dài lướt", Value = _G.DashLengthEnabled, Callback = Bind("DashLengthEnabled", function(v)
+    registerTranslatable({ ctrl = uiControls.DodgeNoCooldown, titleKey = "DodgeNoCooldown" })
+
+    uiControls.DashLengthEnabled = Tabs.Misc:Toggle({ Title = tr("DashLengthEnabled"), Value = _G.DashLengthEnabled, Callback = Bind("DashLengthEnabled", function(v)
         if v then
             task.spawn(function()
                 while _G.DashLengthEnabled do
@@ -1708,8 +2924,12 @@ do
             if c then c:SetAttribute("DashLength", 1); c:SetAttribute("DashLengthAir", 1) end
         end
     end) })
-    Tabs.Misc:Slider({ Title = "Độ dài lướt", Step = 1, Value = { Min = 1, Max = 300, Default = _G.DashLength }, Callback = Bind("DashLength") })
-    Tabs.Misc:Button({ Title = "Giảm đồ họa (FPS Boost)", Icon = "monitor", Callback = function()
+    registerTranslatable({ ctrl = uiControls.DashLengthEnabled, titleKey = "DashLengthEnabled" })
+
+    local dashLengthSlider = Tabs.Misc:Slider({ Title = tr("DashLength"), Step = 1, Value = { Min = 1, Max = 300, Default = _G.DashLength }, Callback = Bind("DashLength") })
+    registerTranslatable({ ctrl = dashLengthSlider, titleKey = "DashLength" })
+
+    local fpsBoostBtn = Tabs.Misc:Button({ Title = tr("FpsBoost"), Icon = "monitor", Callback = function()
         pcall(function()
             for _, d in ipairs(game:GetDescendants()) do
                 if d:IsA("BasePart") then d.Material = Enum.Material.Plastic; d.Reflectance = 0
@@ -1719,27 +2939,44 @@ do
             end
         end)
     end })
-    Tabs.Misc:Toggle({ Title = "Xóa dung nham", Value = _G.RemoveLava, Callback = Bind("RemoveLava", function(v)
+    registerTranslatable({ ctrl = fpsBoostBtn, titleKey = "FpsBoost" })
+
+    uiControls.RemoveLava = Tabs.Misc:Toggle({ Title = tr("RemoveLava"), Value = _G.RemoveLava, Callback = Bind("RemoveLava", function(v)
         if v then for _, o in ipairs(Workspace:GetDescendants()) do if o.Name == "Lava" or o.Name == "LavaParts" then pcall(function() o:Destroy() end) end end end
     end) })
-    Tabs.Misc:Toggle({ Title = "Xóa sương mù", Value = _G.RemoveFog, Callback = Bind("RemoveFog", function(v)
+    registerTranslatable({ ctrl = uiControls.RemoveLava, titleKey = "RemoveLava" })
+
+    uiControls.RemoveFog = Tabs.Misc:Toggle({ Title = tr("RemoveFog"), Value = _G.RemoveFog, Callback = Bind("RemoveFog", function(v)
         if v then pcall(function() Lighting.FogEnd = 9e9; if Lighting:FindFirstChild("LightingLayers") then Lighting.LightingLayers:Destroy() end; if Lighting:FindFirstChild("Sky") then Lighting.Sky:Destroy() end end) end
     end) })
-    Tabs.Misc:Toggle({ Title = "Đi trên mặt nước", Value = _G.WalkOnWater, Callback = Bind("WalkOnWater", function(v)
+    registerTranslatable({ ctrl = uiControls.RemoveFog, titleKey = "RemoveFog" })
+
+    uiControls.WalkOnWater = Tabs.Misc:Toggle({ Title = tr("WalkOnWater"), Value = _G.WalkOnWater, Callback = Bind("WalkOnWater", function(v)
         if walkWaterT then task.cancel(walkWaterT); walkWaterT = nil end
         if v then walkWaterT = task.spawn(function() while _G.WalkOnWater do pcall(function() local wb = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("WaterBase-Plane"); if wb then wb.Size = Vector3.new(1000, 112, 1000) end end); task.wait(0.2) end end)
         else pcall(function() local wb = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("WaterBase-Plane"); if wb then wb.Size = Vector3.new(1000, 80, 1000) end end) end
     end) })
-    Tabs.Misc:Toggle({ Title = "Xóa bề mặt nước", Value = _G.RemoveWater, Callback = Bind("RemoveWater", function(v)
+    registerTranslatable({ ctrl = uiControls.WalkOnWater, titleKey = "WalkOnWater" })
+
+    uiControls.RemoveWater = Tabs.Misc:Toggle({ Title = tr("RemoveWater"), Value = _G.RemoveWater, Callback = Bind("RemoveWater", function(v)
         if remWaterT then task.cancel(remWaterT); remWaterT = nil end
         if v then remWaterT = task.spawn(function() while _G.RemoveWater do pcall(function() local wb = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("WaterBase-Plane"); if wb then wb:Destroy() end end); task.wait(5) end end) end
     end) })
-    Tabs.Misc:Toggle({ Title = "Mở khóa FPS (PC)", Value = false, Callback = function(v) if v and setfpscap then pcall(setfpscap, 999) end end })
-    Tabs.Misc:Toggle({ Title = "Nhấp chuột trái lướt nhanh", Value = _G.ClickJump, Callback = Bind("ClickJump", function(v)
+    registerTranslatable({ ctrl = uiControls.RemoveWater, titleKey = "RemoveWater" })
+
+    local fpsUnlockState = false
+    uiControls.UnlockFPS = Tabs.Misc:Toggle({ Title = tr("UnlockFPS"), Value = false, Callback = Bind("UnlockFPS", function(v)
+        fpsUnlockState = v
+        if v and setfpscap then pcall(setfpscap, 999) end
+    end) })
+    registerTranslatable({ ctrl = uiControls.UnlockFPS, titleKey = "UnlockFPS" })
+
+    uiControls.ClickJump = Tabs.Misc:Toggle({ Title = tr("ClickJump"), Value = _G.ClickJump, Callback = Bind("ClickJump", function(v)
         if clickJumpConn then clickJumpConn:Disconnect(); clickJumpConn = nil end
         if v then
             clickJumpConn = UserInputService.InputBegan:Connect(function(inp, gp)
                 if gp or not _G.ClickJump or inp.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+                if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
                 local r = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
                 if r then
                     local ok, ray = pcall(function() return Camera:ViewportPointToRay(UserInputService:GetMouseLocation().X, UserInputService:GetMouseLocation().Y) end)
@@ -1751,7 +2988,9 @@ do
             end)
         end
     end) })
-    Tabs.Misc:Toggle({ Title = " Gom quái (Mob Gather)", Value = _G.BringMobs, Callback = Bind("BringMobs", function(v)
+    registerTranslatable({ ctrl = uiControls.ClickJump, titleKey = "ClickJump" })
+
+    uiControls.BringMobs = Tabs.Misc:Toggle({ Title = tr("BringMobs"), Value = _G.BringMobs, Callback = Bind("BringMobs", function(v)
         if bringConn then bringConn:Disconnect(); bringConn = nil end
         if v then
             bringConn = RunService.Heartbeat:Connect(function()
@@ -1773,7 +3012,9 @@ do
             end)
         end
     end) })
-    Tabs.Misc:Toggle({ Title = "Tự dùng Soru", Value = _G.AutoSoru, Callback = Bind("AutoSoru", function(v)
+    registerTranslatable({ ctrl = uiControls.BringMobs, titleKey = "BringMobs" })
+
+    uiControls.AutoSoru = Tabs.Misc:Toggle({ Title = tr("AutoSoru"), Value = _G.AutoSoru, Callback = Bind("AutoSoru", function(v)
         if soruT then task.cancel(soruT); soruT = nil end
         if v then
             soruT = task.spawn(function()
@@ -1804,6 +3045,7 @@ do
             end)
         end
     end) })
+    registerTranslatable({ ctrl = uiControls.AutoSoru, titleKey = "AutoSoru" })
 end
 
 -- ==========================================
@@ -1812,13 +3054,13 @@ end
 do
     local function applyPR(lbl)
         _G.HopPlayerRange = lbl
-        local a, b = lbl:match("(%d+)%-(%d+)")
+        local a, b = tostring(lbl):match("(%d+)%-(%d+)")
         _G.HopMinPlayers = tonumber(a) or 1
         _G.HopMaxPlayers = tonumber(b) or 12
     end
     local function applyBR(lbl)
         _G.HopBountyRange = lbl
-        local numStr, unit = lbl:match("Trên%s+([%d%.]+)([Mm]?)")
+        local numStr, unit = tostring(lbl):match("([%d%.]+)([Mm]?)")
         local val = tonumber(numStr) or 3
         if unit and unit:lower() == "m" then val = val * 1000000 end
         _G.HopMinBounty = val + 1
@@ -1827,21 +3069,29 @@ do
     applyPR(_G.HopPlayerRange)
     applyBR(_G.HopBountyRange)
 
-    Tabs.Server:Button({ Title = "Vào lại máy chủ hiện tại", Callback = function()
+    local rejoinBtn = Tabs.Server:Button({ Title = tr("RejoinServer"), Callback = function()
         pcall(function() ReplicatedStorage:WaitForChild("__ServerBrowser"):InvokeServer("teleport", game.JobId) end)
     end })
-    Tabs.Server:Dropdown({ Title = "Chọn khu vực máy chủ", Values = { "Singapore", "Oregon", "Florida", "Texas", "California", "Hong Kong", "Đức", "Brazil" }, Value = _G.ServerRegion, Callback = function(v) _G.ServerRegion = v; SaveCapriConfig() end })
-    Tabs.Server:Dropdown({ Title = "Chọn số người chơi", Values = { "1-12", "3-12", "5-12", "7-12", "9-12" }, Value = _G.HopPlayerRange, Callback = function(v) applyPR(v); SaveCapriConfig() end })
-    Tabs.Server:Dropdown({ Title = "Chọn mức truy nã", Values = { "Trên 3M", "Trên 5M", "Trên 10M", "Trên 15M", "Trên 25M", "Trên 35M", "Trên 50M" }, Value = _G.HopBountyRange, Callback = function(v) applyBR(v); SaveCapriConfig() end })
-    Tabs.Server:Button({ Title = "Đổi máy chủ (Server Hop)", Icon = "wind", Callback = function()
+    registerTranslatable({ ctrl = rejoinBtn, titleKey = "RejoinServer" })
+
+    local regionDrop = Tabs.Server:Dropdown({ Title = tr("SelectRegion"), Values = { "Singapore", "Oregon", "Florida", "Texas", "California", "Hong Kong", "Đức", "Brazil" }, Value = _G.ServerRegion, Callback = function(v) _G.ServerRegion = v; SaveCapriConfig() end })
+    registerTranslatable({ ctrl = regionDrop, titleKey = "SelectRegion" })
+
+    local playerCountDrop = Tabs.Server:Dropdown({ Title = tr("SelectPlayerCount"), Values = { "1-12", "3-12", "5-12", "7-12", "9-12" }, Value = _G.HopPlayerRange, Callback = function(v) applyPR(v); SaveCapriConfig() end })
+    registerTranslatable({ ctrl = playerCountDrop, titleKey = "SelectPlayerCount" })
+
+    local bountyDrop = Tabs.Server:Dropdown({ Title = tr("SelectBountyRange"), Values = { "Trên 3M", "Trên 5M", "Trên 10M", "Trên 15M", "Trên 25M", "Trên 35M", "Trên 50M" }, Value = _G.HopBountyRange, Callback = function(v) applyBR(v); SaveCapriConfig() end })
+    registerTranslatable({ ctrl = bountyDrop, titleKey = "SelectBountyRange" })
+
+    local hopBtn = Tabs.Server:Button({ Title = tr("ServerHopBtn"), Icon = "wind", Callback = function()
         if getgenv().CapriHopping then return end
         getgenv().CapriHopping = true
-        notifyCapri("Đổi máy chủ", "Đang tìm máy chủ phù hợp...", 3)
+        notifyCapri(tr("ServerHopTitle"), tr("ServerHopSearching"), 3)
         task.spawn(function()
             local browser = ReplicatedStorage:FindFirstChild("__ServerBrowser")
             if browser then
                 local regionQuery = tostring(_G.ServerRegion or ""):lower()
-                if regionQuery == "đức" then regionQuery = "germany" end
+                if regionQuery == "đức" or regionQuery == "germany" then regionQuery = "germany" end
                 for page = 1, 50 do
                     local ok, list = pcall(function() return browser:InvokeServer(page) end)
                     if ok and type(list) == "table" then
@@ -1864,18 +3114,25 @@ do
                 end
             end
             getgenv().CapriHopping = false
-            notifyCapri("Đổi máy chủ", "Không tìm thấy máy chủ phù hợp", 2.5)
+            notifyCapri(tr("ServerHopTitle"), tr("ServerHopNotFound"), 2.5)
         end)
     end })
-    Tabs.Server:Paragraph({ Title = "ID máy chủ hiện tại", Desc = tostring(game.JobId), Buttons = {{ Title = "Sao chép", Callback = function()
+    registerTranslatable({ ctrl = hopBtn, titleKey = "ServerHopBtn" })
+
+    local jobIdCard = Tabs.Server:Paragraph({ Title = tr("CurrentJobIdTitle"), Desc = tostring(game.JobId), Buttons = {{ Title = tr("CopyBtn"), Callback = function()
         if setclipboard then pcall(setclipboard, tostring(game.JobId)) end
-        notifyCapri("ID máy chủ", "Đã sao chép JobId!", 2)
+        notifyCapri(tr("JobIdNotifyTitle"), tr("JobIdCopiedDesc"), 2)
     end }} })
-    Tabs.Server:Input({ Title = "Nhập ID máy chủ", Value = tostring(_G.JobId or ""), Callback = function(v) _G.JobId = v; SaveCapriConfig() end })
-    Tabs.Server:Button({ Title = "Vào theo ID máy chủ", Callback = function()
-        if not _G.JobId or _G.JobId == "" then notifyCapri("ID máy chủ", "Hãy nhập ID máy chủ trước", 2); return end
+    registerTranslatable({ ctrl = jobIdCard, titleKey = "CurrentJobIdTitle" })
+
+    local jobIdInput = Tabs.Server:Input({ Title = tr("InputJobId"), Value = tostring(_G.JobId or ""), Callback = function(v) _G.JobId = v; SaveCapriConfig() end })
+    registerTranslatable({ ctrl = jobIdInput, titleKey = "InputJobId" })
+
+    local joinJobIdBtn = Tabs.Server:Button({ Title = tr("JoinByJobId"), Callback = function()
+        if not _G.JobId or _G.JobId == "" then notifyCapri(tr("JobIdNotifyTitle"), tr("EnterJobIdFirst"), 2); return end
         pcall(function() ReplicatedStorage:WaitForChild("__ServerBrowser"):InvokeServer("teleport", _G.JobId) end)
     end })
+    registerTranslatable({ ctrl = joinJobIdBtn, titleKey = "JoinByJobId" })
 end
 
 -- ==========================================
@@ -1885,9 +3142,9 @@ do
     local tList = {}
     for k in pairs(WindUI:GetThemes()) do table.insert(tList, k) end
 
-    Tabs.Settings:Keybind({
-        Title = "Phím bật/tắt menu",
-        Desc = "Bật hoặc ẩn giao diện Capri Hub",
+    local keybindCtrl = Tabs.Settings:Keybind({
+        Title = tr("ToggleKeyTitle"),
+        Desc = tr("ToggleKeyDesc"),
         Value = _G.ToggleKey,
         Callback = function(v)
             _G.ToggleKey = tostring(v)
@@ -1895,8 +3152,10 @@ do
             SaveCapriConfig()
         end,
     })
-    Tabs.Settings:Dropdown({
-        Title = "Chọn giao diện (Theme)",
+    registerTranslatable({ ctrl = keybindCtrl, titleKey = "ToggleKeyTitle", descKey = "ToggleKeyDesc" })
+
+    local themeDrop = Tabs.Settings:Dropdown({
+        Title = tr("ThemeTitle"),
         Values = tList,
         Value = _G.Theme,
         Callback = function(v)
@@ -1905,21 +3164,32 @@ do
             SaveCapriConfig()
         end,
     })
-    Tabs.Settings:Button({
-        Title = "Lưu cấu hình",
+    registerTranslatable({ ctrl = themeDrop, titleKey = "ThemeTitle" })
+
+    local saveCfgBtn = Tabs.Settings:Button({
+        Title = tr("SaveConfigBtn"),
         Callback = function()
             SaveCapriConfig()
-            notifyCapri("Capri Hub", "Đã lưu cấu hình độc lập!", 2)
+            notifyCapri("Capri Hub", tr("ConfigSavedDesc"), 2)
         end,
     })
-    Tabs.Settings:Button({
-        Title = "Tải lại cấu hình",
+    registerTranslatable({ ctrl = saveCfgBtn, titleKey = "SaveConfigBtn" })
+
+    local reloadCfgBtn = Tabs.Settings:Button({
+        Title = tr("ReloadConfigBtn"),
         Callback = function()
             LoadCapriConfig()
             refreshFloatingVisibility()
-            notifyCapri("Capri Hub", "Đã tải lại cấu hình!", 2)
+            applyAllTranslations()
+            notifyCapri("Capri Hub", tr("ConfigReloadedDesc"), 2)
         end,
     })
+    registerTranslatable({ ctrl = reloadCfgBtn, titleKey = "ReloadConfigBtn" })
+end
+
+-- Áp dụng ngôn ngữ ngay lần chạy đầu nếu file cấu hình lưu sẵn English
+if normalizeLanguage(_G.CapriLanguage) == "English" then
+    applyAllTranslations()
 end
 
 -- ==========================================
@@ -1978,7 +3248,6 @@ task.spawn(function()
         if root then
             local playerAimRange = math.clamp(tonumber(_G.SilentAimPlayerRange) or 700, 0, 1000)
 
-            -- Chế độ Aim Player chỉ định: chỉ aim đúng người chơi được chọn, không aim người khác trừ khi rời phạm vi aim
             if _G.AimSelectedPlayer_Active then
                 best = getSelectedPlayerTargetPart(root, playerAimRange)
             else
@@ -2033,6 +3302,7 @@ end)
 task.spawn(function()
     while task.wait() do
         if _G.FastAttack and LocalPlayer.Character then
+            if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
             runCommF("Attack", {})
         end
     end
@@ -2047,6 +3317,7 @@ if typeof(hookmetamethod) == "function" and typeof(getnamecallmethod) == "functi
             if not checkcaller() and (method == "FireServer" or method == "InvokeServer") then
                 local target = getgenv().Capri and getgenv().Capri.CurrentTarget
                 if target and (isAnyPlayerAimEnabled() or _G.SilentAim_NPC) then
+                    if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
                     local pred = target.Position + ((target.AssemblyLinearVelocity or target.Velocity or Vector3.zero) * (_G.PredictionStrength or 0.165))
                     for i, v in ipairs(args) do
                         if typeof(v) == "Vector3" then args[i] = pred
@@ -2159,6 +3430,7 @@ RunService.RenderStepped:Connect(function()
                             if Players:GetPlayerFromCharacter(obj) == nil then
                                 hum:TakeDamage(3387500)
                             else
+                                if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
                                 local pn = obj.Name
                                 if not getgenv().Capri.PlayerTimers[pn] then
                                     getgenv().Capri.PlayerTimers[pn] = tick()
@@ -2236,3 +3508,6 @@ RunService.RenderStepped:Connect(function()
         getgenv().CapriESPDrawings = espDrawings
     end
 end)
+
+-- Phát âm thanh khi execute xong script
+PlayCapriSound(CapriSounds.Execute, 1, 0.2)
