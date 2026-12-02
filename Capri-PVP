@@ -702,7 +702,6 @@ local CapriSounds = {
     OtherTab = "rbxassetid://119210716372596",
     SuperTab = "rbxassetid://140552448532909",
     Execute = "rbxassetid://114929007831297",
-    CloseScript = "rbxassetid://128507830411792",
     PlayerDeath = "rbxassetid://96612055212598",
     FeatureOff = "rbxassetid://81769795122427",
     FeatureOn = "rbxassetid://139706545567241",
@@ -1221,47 +1220,6 @@ task.spawn(function()
         end)
         if hookCount > 0 then break end
         task.wait(0.25)
-    end
-end)
-
--- Gắn âm thanh khi bấm dấu X tắt script
-local function TriggerCloseScriptSound()
-    PlayCapriSound(CapriSounds.CloseScript, 1, 0.2)
-end
-
-if type(Window) == "table" then
-    for _, methodName in ipairs({ "Close", "Destroy", "OnClose", "OnDestroy" }) do
-        if type(Window[methodName]) == "function" then
-            local origMethod = Window[methodName]
-            Window[methodName] = function(self, ...)
-                TriggerCloseScriptSound()
-                return origMethod(self, ...)
-            end
-        end
-    end
-end
-
-task.spawn(function()
-    local function hookCloseButtons(root)
-        if not root then return end
-        for _, d in ipairs(root:GetDescendants()) do
-            if (d:IsA("TextButton") or d:IsA("ImageButton")) and not d:GetAttribute("CapriCloseHooked") then
-                local nameLower = d.Name:lower()
-                local textStr = d:IsA("TextButton") and d.Text or ""
-                if textStr == "X" or textStr == "x" or textStr == "×" or nameLower:find("close") then
-                    d:SetAttribute("CapriCloseHooked", true)
-                    d.MouseButton1Click:Connect(TriggerCloseScriptSound)
-                end
-            end
-        end
-    end
-    for _ = 1, 15 do
-        pcall(function() hookCloseButtons(CoreGui) end)
-        pcall(function()
-            local pg = LocalPlayer:FindFirstChild("PlayerGui")
-            if pg then hookCloseButtons(pg) end
-        end)
-        task.wait(0.3)
     end
 end)
 
@@ -2359,9 +2317,12 @@ else
 end
 
 -- ==========================================
--- ESP TAB (RJR ESP)
+-- ESP TAB (RJR ESP) - HẢI QUÂN MÀU XANH / HẢI TẶC MÀU ĐỎ
 -- ==========================================
 do
+    local MARINE_COLOR = Color3.fromRGB(0, 170, 255)
+    local PIRATE_COLOR = Color3.fromRGB(255, 59, 59)
+
     local function hexToCol(hex)
         hex = tostring(hex or "FFFFFF"):gsub("#", "")
         return Color3.new(
@@ -2380,6 +2341,15 @@ do
     local function fmtBounty(n)
         n = tonumber(n) or 0
         return n >= 1000000 and string.format("%.1fM", n / 1000000) or string.format("%.1fK", n / 1000)
+    end
+    local function getFactionColor(plr, fallbackCol)
+        local teamName = (plr and plr.Team and plr.Team.Name) or ""
+        if teamName == "Marines" then
+            return MARINE_COLOR, "Marines"
+        elseif teamName == "Pirates" then
+            return PIRATE_COLOR, "Pirates"
+        end
+        return fallbackCol, nil
     end
 
     local espObjs = {}
@@ -2483,10 +2453,20 @@ do
                 cache[plr] = c
             end
 
+            local currentTeamName = (plr.Team and plr.Team.Name) or c.teamRaw
+            local factionCol, matchedFaction = getFactionColor(plr, hexToCol(_G.RJR_ESP_NameColor))
+            if currentTeamName == "Marines" then
+                factionCol = MARINE_COLOR
+                matchedFaction = "Marines"
+            elseif currentTeamName == "Pirates" then
+                factionCol = PIRATE_COLOR
+                matchedFaction = "Pirates"
+            end
+
             local teamText = tr("EspUnknown")
-            if c.teamRaw == "Marines" then
+            if matchedFaction == "Marines" then
                 teamText = tr("EspMarine")
-            elseif c.teamRaw == "Pirates" then
+            elseif matchedFaction == "Pirates" then
                 teamText = tr("EspPirate")
             end
             local fruitText = (c.fruitRaw and tostring(c.fruitRaw) ~= "" and tostring(c.fruitRaw) ~= "None" and tostring(c.fruitRaw) ~= "Không có")
@@ -2518,9 +2498,11 @@ do
                 o.label.Size = UDim2.new(1, 0, 1, 0)
             end
 
+            local nameColorToUse = matchedFaction and factionCol or hexToCol(_G.RJR_ESP_NameColor)
+
             local lines = {}
             if _G.RJR_ESP_Name then
-                table.insert(lines, "[" .. teamText .. "] <font color=\"" .. colToRgb(hexToCol(_G.RJR_ESP_NameColor)) .. "\">" .. plr.Name .. "</font>")
+                table.insert(lines, "[" .. teamText .. "] <font color=\"" .. colToRgb(nameColorToUse) .. "\">" .. plr.Name .. "</font>")
             end
             if _G.RJR_ESP_Level then
                 table.insert(lines, "<font color=\"" .. colToRgb(hexToCol(_G.RJR_ESP_LevelColor)) .. "\">Lv." .. tostring(c.lvl) .. "</font>")
@@ -2540,7 +2522,7 @@ do
             o.label.Text = table.concat(lines, "\n")
 
             if _G.RJR_ESP_Highlight then
-                local hc = hexToCol(_G.RJR_ESP_HighlightColor)
+                local hc = matchedFaction and factionCol or hexToCol(_G.RJR_ESP_HighlightColor)
                 if not o.highlight or not o.highlight.Parent then
                     local hl = Instance.new("Highlight")
                     hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
@@ -3334,6 +3316,16 @@ local lastAura = 0
 local espDrawings = {}
 getgenv().CapriESPDrawings = espDrawings
 
+local function getDrawESPColor(plr)
+    local tName = (plr and plr.Team and plr.Team.Name) or ""
+    if tName == "Marines" then
+        return Color3.fromRGB(0, 170, 255)
+    elseif tName == "Pirates" then
+        return Color3.fromRGB(255, 59, 59)
+    end
+    return Color3.fromRGB(0, 255, 128)
+end
+
 RunService.RenderStepped:Connect(function()
     local myChar = LocalPlayer.Character
     local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
@@ -3473,16 +3465,20 @@ RunService.RenderStepped:Connect(function()
                     if dObj then
                         active[p] = true
                         local sp, vis = Camera:WorldToViewportPoint(hrp.Position)
+                        local teamCol = getDrawESPColor(p)
                         pcall(function()
                             if vis and sp.Z > 0 then
                                 local sz = Vector2.new(2500 / sp.Z, 3500 / sp.Z)
+                                dObj.box.Color = teamCol
                                 dObj.box.Size = sz
                                 dObj.box.Position = Vector2.new(sp.X - sz.X / 2, sp.Y - sz.Y / 2)
                                 dObj.box.Visible = true
                                 local distStr = myRoot and (" [" .. math.floor((myRoot.Position - hrp.Position).Magnitude) .. "m]") or ""
+                                dObj.name.Color = teamCol
                                 dObj.name.Text = p.Name .. " [" .. math.floor(hum.Health) .. " HP]" .. distStr
                                 dObj.name.Position = Vector2.new(sp.X, sp.Y - sz.Y / 2 - 20)
                                 dObj.name.Visible = true
+                                dObj.line.Color = teamCol
                                 dObj.line.From = scrMid
                                 dObj.line.To = Vector2.new(sp.X, sp.Y)
                                 dObj.line.Visible = true
