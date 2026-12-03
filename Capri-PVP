@@ -17,7 +17,7 @@ local LocalPlayer = Players.LocalPlayer
 local CONFIG_FILE = "Capri_Independent_Config.json"
 local LEGACY_CAPRI_FILE = "CapriHub_Combat_V4.json"
 
--- Dọn dẹp GUI nổi, bridge, sound container và Drawing cũ nếu chạy lại script
+-- Dọn dẹp GUI nổi, bridge, sound container, banner và Drawing cũ nếu chạy lại script
 pcall(function()
     if CoreGui:FindFirstChild("CapriFloatingGui") then
         CoreGui.CapriFloatingGui:Destroy()
@@ -27,6 +27,9 @@ pcall(function()
     end
     if CoreGui:FindFirstChild("CapriSoundContainer") then
         CoreGui.CapriSoundContainer:Destroy()
+    end
+    if CoreGui:FindFirstChild("CapriSoundCaptionGui") then
+        CoreGui.CapriSoundCaptionGui:Destroy()
     end
 end)
 pcall(function()
@@ -39,6 +42,9 @@ pcall(function()
     end
     if pg and pg:FindFirstChild("CapriSoundContainer") then
         pg.CapriSoundContainer:Destroy()
+    end
+    if pg and pg:FindFirstChild("CapriSoundCaptionGui") then
+        pg.CapriSoundCaptionGui:Destroy()
     end
 end)
 
@@ -101,6 +107,11 @@ local CapriI18n = {
         TabServer = "Máy chủ",
         TabUtility = "Nút",
         TabSettings = "Cài đặt",
+
+        SoundCaptionDeath = "Nhìn lên kia kìa! Chúng ta làm được chứ?",
+        SoundCaptionKill = "hahaha",
+        SoundCaptionHome = "Cứ gọi tôi là capri",
+        SoundCaptionSuper = "Bạn đang làm một điều thật điên rồ đấy!",
 
         WelcomeTitle = "Chào mừng đến với Capri Hub",
         WelcomeDesc = function(key)
@@ -299,6 +310,11 @@ local CapriI18n = {
         TabServer = "Server",
         TabUtility = "Buttons",
         TabSettings = "Settings",
+
+        SoundCaptionDeath = "look up there! Can we make it ?",
+        SoundCaptionKill = "hahaha",
+        SoundCaptionHome = "Just call me capri",
+        SoundCaptionSuper = "You are doing something really crazy!",
 
         WelcomeTitle = "Welcome to Capri Hub",
         WelcomeDesc = function(key)
@@ -694,7 +710,7 @@ do
 end
 
 -- ==========================================
--- HỆ THỐNG ÂM THANH CAPRI
+-- HỆ THỐNG ÂM THANH & BANNER CHỮ MIX XANH LỤC - HỒNG CAPRI
 -- ==========================================
 local CapriSounds = {
     HomeTab = "rbxassetid://111022649538175",
@@ -702,7 +718,7 @@ local CapriSounds = {
     OtherTab = "rbxassetid://119210716372596",
     SuperTab = "rbxassetid://140552448532909",
     Execute = "rbxassetid://114929007831297",
-    PlayerDeath = "rbxassetid://96612055212598",
+    PlayerDeath = "rbxassetid://121353912641163",
     FeatureOff = "rbxassetid://81769795122427",
     FeatureOn = "rbxassetid://139706545567241",
 }
@@ -713,8 +729,139 @@ if not pcall(function() SoundFolder.Parent = CoreGui end) then
     SoundFolder.Parent = LocalPlayer:WaitForChild("PlayerGui")
 end
 
+local CaptionGui = Instance.new("ScreenGui")
+CaptionGui.Name = "CapriSoundCaptionGui"
+CaptionGui.ResetOnSpawn = false
+CaptionGui.DisplayOrder = 999
+if not pcall(function() CaptionGui.Parent = CoreGui end) then
+    CaptionGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+end
+
+local CaptionFrame = Instance.new("Frame")
+CaptionFrame.Name = "CaptionContainer"
+CaptionFrame.Size = UDim2.new(0, 480, 0, 52)
+CaptionFrame.Position = UDim2.new(0.5, 0, 0.14, 0)
+CaptionFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+CaptionFrame.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
+CaptionFrame.BackgroundTransparency = 0.2
+CaptionFrame.BorderSizePixel = 0
+CaptionFrame.Visible = false
+CaptionFrame.Parent = CaptionGui
+Instance.new("UICorner", CaptionFrame).CornerRadius = UDim.new(0, 12)
+
+local CaptionStroke = Instance.new("UIStroke")
+CaptionStroke.Thickness = 1.5
+CaptionStroke.Transparency = 0.2
+CaptionStroke.Color = Color3.fromRGB(0, 255, 136)
+CaptionStroke.Parent = CaptionFrame
+
+local CaptionLabel = Instance.new("TextLabel")
+CaptionLabel.Name = "CaptionText"
+CaptionLabel.Size = UDim2.new(1, -24, 1, -8)
+CaptionLabel.Position = UDim2.new(0.5, 0, 0.5, 0)
+CaptionLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+CaptionLabel.BackgroundTransparency = 1
+CaptionLabel.RichText = true
+CaptionLabel.TextScaled = true
+CaptionLabel.Font = Enum.Font.GothamBlack
+CaptionLabel.TextColor3 = Color3.new(1, 1, 1)
+CaptionLabel.TextStrokeTransparency = 0.15
+CaptionLabel.Text = ""
+CaptionLabel.Parent = CaptionFrame
+
 local activeSounds = {}
 local lastSoundPlayAt = {}
+local currentCaptionToken = 0
+
+local function buildMixedGreenPinkText(rawText)
+    local str = tostring(rawText or "")
+    if str == "" then return "" end
+    local greenHex = "#00FF88"
+    local pinkHex = "#FF55CC"
+    local out = {}
+    local idx = 0
+    for ch in str:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        if ch == "<" then
+            ch = "&lt;"
+        elseif ch == ">" then
+            ch = "&gt;"
+        elseif ch == "&" then
+            ch = "&amp;"
+        end
+        if ch:match("%S") then
+            idx += 1
+            local hex = (idx % 2 == 1) and greenHex or pinkHex
+            table.insert(out, '<font color="' .. hex .. '">' .. ch .. "</font>")
+        else
+            table.insert(out, ch)
+        end
+    end
+    return table.concat(out)
+end
+
+local function refreshActiveCaptionLanguage()
+    if CaptionFrame.Visible and CaptionFrame:GetAttribute("CaptionKey") then
+        local cKey = tostring(CaptionFrame:GetAttribute("CaptionKey"))
+        CaptionLabel.Text = buildMixedGreenPinkText(tr(cKey))
+    end
+end
+
+local function hideSoundCaption(token)
+    if token ~= nil and token ~= currentCaptionToken then return end
+    CaptionFrame.Visible = false
+    CaptionFrame:SetAttribute("CaptionKey", nil)
+    CaptionLabel.Text = ""
+end
+
+local function showSoundCaptionForSound(snd, captionKey, fallbackDuration)
+    if not captionKey then return end
+    currentCaptionToken += 1
+    local myToken = currentCaptionToken
+    CaptionFrame:SetAttribute("CaptionKey", captionKey)
+    CaptionLabel.Text = buildMixedGreenPinkText(tr(captionKey))
+    CaptionFrame.Visible = true
+
+    task.spawn(function()
+        local elapsed = 0
+        local maxWait = math.max(tonumber(fallbackDuration) or 3, 0.5)
+        if snd and snd.Parent then
+            local t0 = os.clock()
+            while snd and snd.Parent and not snd.IsLoaded and (os.clock() - t0) < 2.5 do
+                if myToken ~= currentCaptionToken then return end
+                task.wait(0.05)
+            end
+            if snd and snd.Parent and snd.TimeLength and snd.TimeLength > 0 then
+                maxWait = snd.TimeLength
+                local startedAt = os.clock()
+                while snd and snd.Parent and myToken == currentCaptionToken do
+                    if _G.CapriSoundEnabled == false then
+                        hideSoundCaption(myToken)
+                        return
+                    end
+                    if snd.TimePosition >= math.max(snd.TimeLength - 0.04, 0) then
+                        break
+                    end
+                    if (os.clock() - startedAt) > (maxWait + 1.5) then
+                        break
+                    end
+                    task.wait(0.05)
+                end
+                hideSoundCaption(myToken)
+                return
+            end
+        end
+
+        while elapsed < maxWait and myToken == currentCaptionToken do
+            if _G.CapriSoundEnabled == false then
+                hideSoundCaption(myToken)
+                return
+            end
+            task.wait(0.05)
+            elapsed += 0.05
+        end
+        hideSoundCaption(myToken)
+    end)
+end
 
 local function getCapriVolumeMultiplier()
     return math.clamp((tonumber(_G.CapriSoundVolume) or 100) / 100, 0, 2)
@@ -736,6 +883,8 @@ local function ApplySoundVolumeToActive()
 end
 
 local function StopAllCapriSounds()
+    currentCaptionToken += 1
+    hideSoundCaption()
     for i = #activeSounds, 1, -1 do
         local s = activeSounds[i]
         pcall(function()
@@ -756,7 +905,7 @@ local function StopAllCapriSounds()
     end
 end
 
-local function PlayCapriSound(soundId, volume, cooldown)
+local function PlayCapriSound(soundId, volume, cooldown, captionKey, fallbackDur)
     if _G.CapriSoundEnabled == false then return end
     if not soundId or tostring(soundId) == "" then return end
 
@@ -783,6 +932,10 @@ local function PlayCapriSound(soundId, volume, cooldown)
         if not ok or not snd then return end
 
         table.insert(activeSounds, snd)
+        if captionKey then
+            showSoundCaptionForSound(snd, captionKey, fallbackDur or 3.5)
+        end
+
         pcall(function()
             if not snd.IsLoaded then
                 snd.Loaded:Wait()
@@ -794,10 +947,16 @@ local function PlayCapriSound(soundId, volume, cooldown)
         end)
 
         snd.Ended:Connect(function()
+            if captionKey then
+                hideSoundCaption()
+            end
             pcall(function() snd:Destroy() end)
         end)
-        task.delay(8, function()
+        task.delay(15, function()
             if snd and snd.Parent then
+                if captionKey then
+                    hideSoundCaption()
+                end
                 pcall(function() snd:Stop(); snd:Destroy() end)
             end
         end)
@@ -1060,6 +1219,11 @@ if not themes[_G.Theme] then
 end
 pcall(function() WindUI:SetTheme(_G.Theme) end)
 
+local greenRedBorderSequence = ColorSequence.new(
+    Color3.fromHex("#00FF88"),
+    Color3.fromHex("#FF3B3B")
+)
+
 local Window = WindUI:CreateWindow({
     Title = "Capri Hub",
     Author = "Capri Custom",
@@ -1075,13 +1239,52 @@ local Window = WindUI:CreateWindow({
         OnlyMobile = false,
         Draggable = true,
         OnlyIcon = false,
-        Color = ColorSequence.new(
-            Color3.fromHex("#FF4444"),
-            Color3.fromHex("#FF8800")
-        ),
+        Color = greenRedBorderSequence,
     },
     ToggleKey = Enum.KeyCode[_G.ToggleKey] or Enum.KeyCode.G,
 })
+
+local function applyGreenRedBorderToGuiIcon(inst)
+    if not inst or not inst:IsA("GuiObject") then return end
+    local stroke = inst:FindFirstChildWhichIsA("UIStroke")
+    if not stroke then
+        stroke = Instance.new("UIStroke")
+        stroke.Thickness = 3
+        stroke.Parent = inst
+    end
+    stroke.Color = Color3.new(1, 1, 1)
+    stroke.Thickness = math.max(tonumber(stroke.Thickness) or 3, 2.5)
+    local grad = stroke:FindFirstChildWhichIsA("UIGradient")
+    if not grad then
+        grad = Instance.new("UIGradient")
+        grad.Parent = stroke
+    end
+    grad.Color = greenRedBorderSequence
+    grad.Rotation = 45
+end
+
+task.spawn(function()
+    local function scanForOpenIcon(root)
+        if not root then return end
+        for _, d in ipairs(root:GetDescendants()) do
+            if (d:IsA("TextButton") or d:IsA("ImageButton")) then
+                local n = string.lower(d.Name or "")
+                local txt = d:IsA("TextButton") and string.lower(d.Text or "") or ""
+                if n:find("open") or txt == "capri" then
+                    applyGreenRedBorderToGuiIcon(d)
+                end
+            end
+        end
+    end
+    for _ = 1, 16 do
+        pcall(function() scanForOpenIcon(CoreGui) end)
+        pcall(function()
+            local pg = LocalPlayer:FindFirstChild("PlayerGui")
+            if pg then scanForOpenIcon(pg) end
+        end)
+        task.wait(0.25)
+    end
+end)
 
 local tabTitleKeys = {
     Home = "TabHome",
@@ -1126,12 +1329,12 @@ local function setTabTitle(tabKey, newTitle)
     end)
 end
 
--- Gắn âm thanh khi bấm vào từng tab (Home / Siêu Bá Khí / Các tab khác)
+-- Gắn âm thanh và banner chữ chạy khi bấm vào từng tab (Home / Siêu Bá Khí / Các tab khác)
 local function OnTabSelected(tabKey)
     if tabKey == "Home" then
-        PlayCapriSound(CapriSounds.HomeTab, 1, 0.15)
+        PlayCapriSound(CapriSounds.HomeTab, 1, 0.15, "SoundCaptionHome", 3.5)
     elseif tabKey == "Super" then
-        PlayCapriSound(CapriSounds.SuperTab, 1, 0.15)
+        PlayCapriSound(CapriSounds.SuperTab, 1, 0.15, "SoundCaptionSuper", 3.5)
     else
         PlayCapriSound(CapriSounds.OtherTab, 1, 0.15)
     end
@@ -1276,6 +1479,7 @@ local function applyAllTranslations()
     for tabKey, tKey in pairs(tabTitleKeys) do
         setTabTitle(tabKey, tr(tKey))
     end
+    refreshActiveCaptionLanguage()
 
     for _, item in ipairs(translatableItems) do
         local ctrl = item.ctrl
@@ -1532,7 +1736,7 @@ do
         if hum and not hookedHumanoids[hum] then
             hookedHumanoids[hum] = true
             hum.Died:Connect(function()
-                PlayCapriSound(CapriSounds.PlayerDeath, 1, 0.25)
+                PlayCapriSound(CapriSounds.PlayerDeath, 1, 0.25, "SoundCaptionDeath", 4)
             end)
         end
     end
@@ -1560,7 +1764,7 @@ do
                     local taggedByMe = (lastAttackerPlr == LocalPlayer)
 
                     if taggedByMe or (nearCombat and nearRange) then
-                        PlayCapriSound(CapriSounds.KillPlayer, 1, 0.25)
+                        PlayCapriSound(CapriSounds.KillPlayer, 1, 0.25, "SoundCaptionKill", 3)
                     end
                 else
                     local creator = hum:FindFirstChild("creator")
@@ -1586,7 +1790,7 @@ do
                 local nearCombat = (os.clock() - lastCombatTouchAt) <= 8
                 local nearRange = (myRoot and theirRoot) and ((myRoot.Position - theirRoot.Position).Magnitude <= 140) or false
                 if lastAttackerPlr == LocalPlayer or (nearCombat and nearRange) then
-                    PlayCapriSound(CapriSounds.KillPlayer, 1, 0.25)
+                    PlayCapriSound(CapriSounds.KillPlayer, 1, 0.25, "SoundCaptionKill", 3)
                 end
             end)
         end
