@@ -123,8 +123,6 @@ local CapriI18n = {
         SoundDesc = "Bật hoặc tắt toàn bộ hiệu ứng âm thanh trong script",
         SoundVolumeTitle = "Âm lượng Capri sound (%)",
         SoundVolumeDesc = "Kéo thả để điều chỉnh mức âm lượng Capri sound",
-        HideTextTitle = "Ẩn text",
-        HideTextDesc = "Ẩn toàn bộ chữ hiển thị trên màn hình",
         ProfileSection = "Hồ sơ người dùng",
         CurrentUserTitle = "Người dùng hiện tại",
         DisplayNameLabel = "Display Name: ",
@@ -174,6 +172,12 @@ local CapriI18n = {
         PredictionStrength = "Lực dự đoán (Prediction)",
         AimbotMode = "Chế độ Aimbot",
         AimbotRadius = "Bán kính vòng tròn (Zone)",
+        AimSkillSection = "Tùy chỉnh Aim chiêu",
+        AimSkillDesc = "Chỉ bật Aim cho những phím chiêu đã chọn (phím không chọn sẽ không aim)",
+        AimSkillMelee = "Chiêu Melee (Z, X, C)",
+        AimSkillFruit = "Chiêu Trái Ác Quỷ (Z, X, C, V, F)",
+        AimSkillSword = "Chiêu Kiếm / Sword (Z, X)",
+        AimSkillGun = "Chiêu Súng / Gun (Z, X)",
 
         -- Siêu Bá Khí
         KA = "Kill Aura",
@@ -328,8 +332,6 @@ local CapriI18n = {
         SoundDesc = "Enable or disable all sound effects in the script",
         SoundVolumeTitle = "Capri sound volume (%)",
         SoundVolumeDesc = "Drag to adjust Capri sound volume",
-        HideTextTitle = "Hide text",
-        HideTextDesc = "Hide all displayed text on screen",
         ProfileSection = "User Profile",
         CurrentUserTitle = "Current User",
         DisplayNameLabel = "Display Name: ",
@@ -379,6 +381,12 @@ local CapriI18n = {
         PredictionStrength = "Prediction strength",
         AimbotMode = "Aimbot mode",
         AimbotRadius = "Zone circle radius",
+        AimSkillSection = "Skill Aim Filter",
+        AimSkillDesc = "Only aim when pressing selected skill keys (unselected keys will not aim)",
+        AimSkillMelee = "Melee Skills (Z, X, C)",
+        AimSkillFruit = "Blox Fruit Skills (Z, X, C, V, F)",
+        AimSkillSword = "Sword Skills (Z, X)",
+        AimSkillGun = "Gun Skills (Z, X)",
 
         -- Super Haki
         KA = "Kill Aura",
@@ -549,11 +557,10 @@ if not WindUI then
 end
 
 local CapriDefaults = {
-    -- Ngôn ngữ & Âm thanh & Ẩn text
+    -- Ngôn ngữ & Âm thanh
     CapriLanguage = "Vietnamese",
     CapriSoundEnabled = true,
     CapriSoundVolume = 100,
-    CapriHideText = false,
 
     -- Giao diện & phím
     Theme = "Dark",
@@ -592,6 +599,12 @@ local CapriDefaults = {
     SilentAimPlayerRange = 700,
     AimbotMode = "Zone",
     AimbotRadius = 250,
+
+    -- Tùy chỉnh Aim chiêu theo từng loại vũ khí
+    AimSkill_Melee = { "Z", "X", "C" },
+    AimSkill_Fruit = { "Z", "X", "C", "V", "F" },
+    AimSkill_Sword = { "Z", "X" },
+    AimSkill_Gun = { "Z", "X" },
 
     -- Siêu Bá Khí
     KA = false,
@@ -689,15 +702,209 @@ local CapriDefaults = {
     JobId = "",
 }
 
+local function cloneSkillList(list)
+    if type(list) ~= "table" then return {} end
+    local copy = {}
+    for _, v in ipairs(list) do
+        table.insert(copy, tostring(v):upper())
+    end
+    return copy
+end
+
 for k, v in pairs(CapriDefaults) do
     if _G[k] == nil then
-        _G[k] = v
+        _G[k] = type(v) == "table" and cloneSkillList(v) or v
     end
 end
 
 _G.CapriLanguage = normalizeLanguage(_G.CapriLanguage)
 _G.CapriSoundVolume = math.clamp(tonumber(_G.CapriSoundVolume) or 100, 0, 200)
-_G.CapriHideText = (_G.CapriHideText == true)
+
+-- ==========================================
+-- HỆ THỐNG KIỂM TRA PHÍM CHIÊU ĐƯỢC PHÉP AIM
+-- ==========================================
+local SKILL_CATEGORY_KEYS = {
+    Melee = { "Z", "X", "C" },
+    Fruit = { "Z", "X", "C", "V", "F" },
+    Sword = { "Z", "X" },
+    Gun = { "Z", "X" },
+}
+
+local SKILL_GLOBAL_MAP = {
+    Melee = "AimSkill_Melee",
+    Fruit = "AimSkill_Fruit",
+    Sword = "AimSkill_Sword",
+    Gun = "AimSkill_Gun",
+}
+
+local function normalizeSkillSelection(category, rawVal)
+    local validKeys = SKILL_CATEGORY_KEYS[category] or {}
+    local validSet = {}
+    for _, k in ipairs(validKeys) do
+        validSet[k] = true
+    end
+
+    local selectedSet = {}
+    if type(rawVal) == "table" then
+        for k, v in pairs(rawVal) do
+            if type(k) == "number" and type(v) == "string" then
+                local up = string.upper(v)
+                if validSet[up] then
+                    selectedSet[up] = true
+                end
+            elseif type(k) == "string" and v == true then
+                local up = string.upper(k)
+                if validSet[up] then
+                    selectedSet[up] = true
+                end
+            end
+        end
+    elseif type(rawVal) == "string" and rawVal ~= "" then
+        for token in rawVal:gmatch("[^,%s]+") do
+            local up = string.upper(token)
+            if validSet[up] then
+                selectedSet[up] = true
+            end
+        end
+    end
+
+    local ordered = {}
+    for _, k in ipairs(validKeys) do
+        if selectedSet[k] then
+            table.insert(ordered, k)
+        end
+    end
+    return ordered
+end
+
+for cat, gKey in pairs(SKILL_GLOBAL_MAP) do
+    _G[gKey] = normalizeSkillSelection(cat, _G[gKey])
+end
+
+local lastPressedSkillKey = nil
+local lastPressedSkillAt = 0
+local TRACKED_SKILL_KEYCODES = {
+    [Enum.KeyCode.Z] = "Z",
+    [Enum.KeyCode.X] = "X",
+    [Enum.KeyCode.C] = "C",
+    [Enum.KeyCode.V] = "V",
+    [Enum.KeyCode.F] = "F",
+}
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.UserInputType == Enum.UserInputType.Keyboard then
+        local keyName = TRACKED_SKILL_KEYCODES[input.KeyCode]
+        if keyName then
+            lastPressedSkillKey = keyName
+            lastPressedSkillAt = os.clock()
+        end
+    end
+end)
+
+-- Theo dõi nút bấm chiêu trên Mobile (PlayerGui -> Main -> Skills / TouchButtons)
+task.spawn(function()
+    local function hookMobileSkillButton(btn)
+        if not btn or not (btn:IsA("TextButton") or btn:IsA("ImageButton")) then return end
+        if btn:GetAttribute("CapriSkillKeyHooked") then return end
+        local rawName = string.upper(tostring(btn.Name or ""))
+        local keyName = nil
+        if rawName == "Z" or rawName == "X" or rawName == "C" or rawName == "V" or rawName == "F" then
+            keyName = rawName
+        else
+            local lbl = btn:FindFirstChildWhichIsA("TextLabel", true)
+            local txt = lbl and string.upper(tostring(lbl.Text or "")) or ""
+            if txt == "Z" or txt == "X" or txt == "C" or txt == "V" or txt == "F" then
+                keyName = txt
+            end
+        end
+        if keyName then
+            btn:SetAttribute("CapriSkillKeyHooked", true)
+            btn.Activated:Connect(function()
+                lastPressedSkillKey = keyName
+                lastPressedSkillAt = os.clock()
+            end)
+        end
+    end
+
+    local pg = LocalPlayer:WaitForChild("PlayerGui", 15)
+    if pg then
+        for _, d in ipairs(pg:GetDescendants()) do
+            hookMobileSkillButton(d)
+        end
+        pg.DescendantAdded:Connect(function(d)
+            task.wait()
+            hookMobileSkillButton(d)
+        end)
+    end
+end)
+
+local function getEquippedWeaponCategory()
+    local char = LocalPlayer.Character
+    local tool = char and char:FindFirstChildOfClass("Tool")
+    if not tool then return nil end
+    local tip = tostring(tool.ToolTip or "")
+    if tip == "Melee" then
+        return "Melee"
+    elseif tip == "Blox Fruit" then
+        return "Fruit"
+    elseif tip == "Sword" then
+        return "Sword"
+    elseif tip == "Gun" then
+        return "Gun"
+    end
+    return nil
+end
+
+local function extractSkillKeyFromArgs(args)
+    for _, v in ipairs(args) do
+        if type(v) == "string" then
+            local up = string.upper(v)
+            if up == "Z" or up == "X" or up == "C" or up == "V" or up == "F" then
+                return up
+            end
+        end
+    end
+    if lastPressedSkillKey and (os.clock() - lastPressedSkillAt) <= 1.5 then
+        return lastPressedSkillKey
+    end
+    return nil
+end
+
+local function isCurrentSkillAllowedToAim(args)
+    local category = getEquippedWeaponCategory()
+    if not category then
+        return true
+    end
+    local skillKey = extractSkillKeyFromArgs(args)
+    if not skillKey then
+        -- Nếu không phải phím chiêu (ví dụ đánh thường M1), cho phép aim bình thường
+        return true
+    end
+    local validKeys = SKILL_CATEGORY_KEYS[category]
+    if not validKeys then
+        return true
+    end
+    local keyExistsInCategory = false
+    for _, k in ipairs(validKeys) do
+        if k == skillKey then
+            keyExistsInCategory = true
+            break
+        end
+    end
+    if not keyExistsInCategory then
+        return true
+    end
+
+    local gKey = SKILL_GLOBAL_MAP[category]
+    local allowedList = normalizeSkillSelection(category, _G[gKey])
+    for _, allowedKey in ipairs(allowedList) do
+        if allowedKey == skillKey then
+            return true
+        end
+    end
+    return false
+end
 
 -- Chuẩn hóa giá trị cũ nếu từng lưu tiếng Trung trước đó
 do
@@ -716,7 +923,7 @@ do
 end
 
 -- ==========================================
--- HỆ THỐNG ÂM THANH & BANNER CHỮ NỬA XANH LÁ - NỬA ĐỎ (KHÔNG VIỀN)
+-- HỆ THỐNG ÂM THANH & BANNER CHỮ MIX XANH LỤC - HỒNG CAPRI
 -- ==========================================
 local CapriSounds = {
     HomeTab = "rbxassetid://111022649538175",
@@ -755,6 +962,12 @@ CaptionFrame.Visible = false
 CaptionFrame.Parent = CaptionGui
 Instance.new("UICorner", CaptionFrame).CornerRadius = UDim.new(0, 12)
 
+local CaptionStroke = Instance.new("UIStroke")
+CaptionStroke.Thickness = 1.5
+CaptionStroke.Transparency = 0.2
+CaptionStroke.Color = Color3.fromRGB(0, 255, 136)
+CaptionStroke.Parent = CaptionFrame
+
 local CaptionLabel = Instance.new("TextLabel")
 CaptionLabel.Name = "CaptionText"
 CaptionLabel.Size = UDim2.new(1, -24, 1, -8)
@@ -765,7 +978,7 @@ CaptionLabel.RichText = true
 CaptionLabel.TextScaled = true
 CaptionLabel.Font = Enum.Font.GothamBlack
 CaptionLabel.TextColor3 = Color3.new(1, 1, 1)
-CaptionLabel.TextStrokeTransparency = 1
+CaptionLabel.TextStrokeTransparency = 0.15
 CaptionLabel.Text = ""
 CaptionLabel.Parent = CaptionFrame
 
@@ -773,64 +986,37 @@ local activeSounds = {}
 local lastSoundPlayAt = {}
 local currentCaptionToken = 0
 
-local function escapeXmlText(ch)
-    if ch == "<" then return "&lt;" end
-    if ch == ">" then return "&gt;" end
-    if ch == "&" then return "&amp;" end
-    return ch
-end
-
-local function buildHalfGreenHalfRedText(rawText)
+local function buildMixedGreenPinkText(rawText)
     local str = tostring(rawText or "")
     if str == "" then return "" end
-    local chars = {}
-    for ch in str:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-        table.insert(chars, ch)
-    end
-    local total = #chars
-    if total == 0 then return "" end
-
-    local halfIdx = math.ceil(total / 2)
     local greenHex = "#00FF88"
-    local redHex = "#FF3B3B"
-
-    local leftParts = {}
-    local rightParts = {}
-    for i = 1, total do
-        local esc = escapeXmlText(chars[i])
-        if i <= halfIdx then
-            table.insert(leftParts, esc)
-        else
-            table.insert(rightParts, esc)
-        end
-    end
-
+    local pinkHex = "#FF55CC"
     local out = {}
-    if #leftParts > 0 then
-        table.insert(out, '<font color="' .. greenHex .. '">' .. table.concat(leftParts) .. "</font>")
-    end
-    if #rightParts > 0 then
-        table.insert(out, '<font color="' .. redHex .. '">' .. table.concat(rightParts) .. "</font>")
+    local idx = 0
+    for ch in str:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        if ch == "<" then
+            ch = "&lt;"
+        elseif ch == ">" then
+            ch = "&gt;"
+        elseif ch == "&" then
+            ch = "&amp;"
+        end
+        if ch:match("%S") then
+            idx += 1
+            local hex = (idx % 2 == 1) and greenHex or pinkHex
+            table.insert(out, '<font color="' .. hex .. '">' .. ch .. "</font>")
+        else
+            table.insert(out, ch)
+        end
     end
     return table.concat(out)
 end
 
-local function applyHideTextState()
-    local hidden = (_G.CapriHideText == true)
-    CaptionGui.Enabled = not hidden
-    if hidden then
-        CaptionFrame.Visible = false
-    elseif CaptionFrame:GetAttribute("CaptionKey") then
-        CaptionFrame.Visible = true
-    end
-end
-
 local function refreshActiveCaptionLanguage()
-    if CaptionFrame:GetAttribute("CaptionKey") then
+    if CaptionFrame.Visible and CaptionFrame:GetAttribute("CaptionKey") then
         local cKey = tostring(CaptionFrame:GetAttribute("CaptionKey"))
-        CaptionLabel.Text = buildHalfGreenHalfRedText(tr(cKey))
+        CaptionLabel.Text = buildMixedGreenPinkText(tr(cKey))
     end
-    applyHideTextState()
 end
 
 local function hideSoundCaption(token)
@@ -845,9 +1031,8 @@ local function showSoundCaptionForSound(snd, captionKey, fallbackDuration)
     currentCaptionToken += 1
     local myToken = currentCaptionToken
     CaptionFrame:SetAttribute("CaptionKey", captionKey)
-    CaptionLabel.Text = buildHalfGreenHalfRedText(tr(captionKey))
-    CaptionFrame.Visible = (_G.CapriHideText ~= true)
-    applyHideTextState()
+    CaptionLabel.Text = buildMixedGreenPinkText(tr(captionKey))
+    CaptionFrame.Visible = true
 
     task.spawn(function()
         local elapsed = 0
@@ -1098,12 +1283,13 @@ local function LoadCapriConfig()
                 _G[k] = decoded[k]
             end
         end
+        for cat, gKey in pairs(SKILL_GLOBAL_MAP) do
+            _G[gKey] = normalizeSkillSelection(cat, _G[gKey])
+        end
         _G.CapriLanguage = normalizeLanguage(_G.CapriLanguage)
         _G.CapriSoundVolume = math.clamp(tonumber(_G.CapriSoundVolume) or 100, 0, 200)
-        _G.CapriHideText = (_G.CapriHideText == true)
         applySavedButtonPositions(decoded)
         ApplySoundVolumeToActive()
-        applyHideTextState()
     end
 end
 
@@ -1249,11 +1435,6 @@ if not themes[_G.Theme] then
 end
 pcall(function() WindUI:SetTheme(_G.Theme) end)
 
-local greenRedBorderSequence = ColorSequence.new(
-    Color3.fromHex("#00FF88"),
-    Color3.fromHex("#FF3B3B")
-)
-
 local Window = WindUI:CreateWindow({
     Title = "Capri Hub",
     Author = "Capri Custom",
@@ -1269,52 +1450,13 @@ local Window = WindUI:CreateWindow({
         OnlyMobile = false,
         Draggable = true,
         OnlyIcon = false,
-        Color = greenRedBorderSequence,
+        Color = ColorSequence.new(
+            Color3.fromHex("#FF4444"),
+            Color3.fromHex("#FF8800")
+        ),
     },
     ToggleKey = Enum.KeyCode[_G.ToggleKey] or Enum.KeyCode.G,
 })
-
-local function applyGreenRedBorderToGuiIcon(inst)
-    if not inst or not inst:IsA("GuiObject") then return end
-    local stroke = inst:FindFirstChildWhichIsA("UIStroke")
-    if not stroke then
-        stroke = Instance.new("UIStroke")
-        stroke.Thickness = 3
-        stroke.Parent = inst
-    end
-    stroke.Color = Color3.new(1, 1, 1)
-    stroke.Thickness = math.max(tonumber(stroke.Thickness) or 3, 2.5)
-    local grad = stroke:FindFirstChildWhichIsA("UIGradient")
-    if not grad then
-        grad = Instance.new("UIGradient")
-        grad.Parent = stroke
-    end
-    grad.Color = greenRedBorderSequence
-    grad.Rotation = 45
-end
-
-task.spawn(function()
-    local function scanForOpenIcon(root)
-        if not root then return end
-        for _, d in ipairs(root:GetDescendants()) do
-            if (d:IsA("TextButton") or d:IsA("ImageButton")) then
-                local n = string.lower(d.Name or "")
-                local txt = d:IsA("TextButton") and string.lower(d.Text or "") or ""
-                if n:find("open") or txt == "capri" then
-                    applyGreenRedBorderToGuiIcon(d)
-                end
-            end
-        end
-    end
-    for _ = 1, 16 do
-        pcall(function() scanForOpenIcon(CoreGui) end)
-        pcall(function()
-            local pg = LocalPlayer:FindFirstChild("PlayerGui")
-            if pg then scanForOpenIcon(pg) end
-        end)
-        task.wait(0.25)
-    end
-end)
 
 local tabTitleKeys = {
     Home = "TabHome",
@@ -1679,21 +1821,6 @@ do
         ctrl = uiControls.CapriSoundVolume,
         titleKey = "SoundVolumeTitle",
         descKey = "SoundVolumeDesc",
-    })
-
-    uiControls.CapriHideText = Tabs.Home:Toggle({
-        Title = tr("HideTextTitle"),
-        Desc = tr("HideTextDesc"),
-        Value = _G.CapriHideText == true,
-        Callback = Bind("CapriHideText", function(v)
-            _G.CapriHideText = (v == true)
-            applyHideTextState()
-        end),
-    })
-    registerTranslatable({
-        ctrl = uiControls.CapriHideText,
-        titleKey = "HideTextTitle",
-        descKey = "HideTextDesc",
     })
 
     -- Phần hiển thị ảnh avatar, Display Name và Username nằm ở cuối tab "home"
@@ -2497,6 +2624,51 @@ do
         end),
     })
     registerTranslatable({ ctrl = uiControls.AimbotRadius, titleKey = "AimbotRadius" })
+
+    -- ==========================================
+    -- TÙY CHỈNH AIM CHIÊU (MELEE / FRUIT / SWORD / GUN)
+    -- ==========================================
+    AimSettingSec:Divider()
+
+    local AimSkillFilterCard = AimSettingSec:Paragraph({
+        Title = tr("AimSkillSection"),
+        Desc = tr("AimSkillDesc"),
+    })
+    registerTranslatable({
+        ctrl = AimSkillFilterCard,
+        titleKey = "AimSkillSection",
+        descKey = "AimSkillDesc",
+    })
+
+    local skillFilterSpecs = {
+        { globalKey = "AimSkill_Melee", category = "Melee", titleKey = "AimSkillMelee", values = { "Z", "X", "C" } },
+        { globalKey = "AimSkill_Fruit", category = "Fruit", titleKey = "AimSkillFruit", values = { "Z", "X", "C", "V", "F" } },
+        { globalKey = "AimSkill_Sword", category = "Sword", titleKey = "AimSkillSword", values = { "Z", "X" } },
+        { globalKey = "AimSkill_Gun",   category = "Gun",   titleKey = "AimSkillGun",   values = { "Z", "X" } },
+    }
+
+    for _, spec in ipairs(skillFilterSpecs) do
+        local gKey = spec.globalKey
+        local cat = spec.category
+        local ctrl = AimSettingSec:Dropdown({
+            Title = tr(spec.titleKey),
+            Values = spec.values,
+            Value = normalizeSkillSelection(cat, _G[gKey]),
+            Multi = true,
+            AllowNone = true,
+            Callback = function(selected)
+                local c = uiControls[gKey]
+                local isSync = c and c._syncing == true
+                _G[gKey] = normalizeSkillSelection(cat, selected)
+                if not isSync then
+                    PlayCapriSound(CapriSounds.FeatureOn, 0.85, 0.08)
+                end
+                SaveCapriConfig()
+            end,
+        })
+        uiControls[gKey] = ctrl
+        registerTranslatable({ ctrl = ctrl, titleKey = spec.titleKey })
+    end
 end
 
 -- ==========================================
@@ -3410,6 +3582,9 @@ do
         Title = tr("ReloadConfigBtn"),
         Callback = function()
             LoadCapriConfig()
+            for cat, gKey in pairs(SKILL_GLOBAL_MAP) do
+                setUI(gKey, normalizeSkillSelection(cat, _G[gKey]))
+            end
             refreshFloatingVisibility()
             applyAllTranslations()
             notifyCapri("Capri Hub", tr("ConfigReloadedDesc"), 2)
@@ -3547,7 +3722,7 @@ if typeof(hookmetamethod) == "function" and typeof(getnamecallmethod) == "functi
             local args = { ... }
             if not checkcaller() and (method == "FireServer" or method == "InvokeServer") then
                 local target = getgenv().Capri and getgenv().Capri.CurrentTarget
-                if target and (isAnyPlayerAimEnabled() or _G.SilentAim_NPC) then
+                if target and (isAnyPlayerAimEnabled() or _G.SilentAim_NPC) and isCurrentSkillAllowedToAim(args) then
                     if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
                     local pred = target.Position + ((target.AssemblyLinearVelocity or target.Velocity or Vector3.zero) * (_G.PredictionStrength or 0.165))
                     for i, v in ipairs(args) do
