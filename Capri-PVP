@@ -123,6 +123,8 @@ local CapriI18n = {
         SoundDesc = "Bật hoặc tắt toàn bộ hiệu ứng âm thanh trong script",
         SoundVolumeTitle = "Âm lượng Capri sound (%)",
         SoundVolumeDesc = "Kéo thả để điều chỉnh mức âm lượng Capri sound",
+        HideTextTitle = "Ẩn text",
+        HideTextDesc = "Ẩn toàn bộ chữ hiển thị trên màn hình",
         ProfileSection = "Hồ sơ người dùng",
         CurrentUserTitle = "Người dùng hiện tại",
         DisplayNameLabel = "Display Name: ",
@@ -326,6 +328,8 @@ local CapriI18n = {
         SoundDesc = "Enable or disable all sound effects in the script",
         SoundVolumeTitle = "Capri sound volume (%)",
         SoundVolumeDesc = "Drag to adjust Capri sound volume",
+        HideTextTitle = "Hide text",
+        HideTextDesc = "Hide all displayed text on screen",
         ProfileSection = "User Profile",
         CurrentUserTitle = "Current User",
         DisplayNameLabel = "Display Name: ",
@@ -545,10 +549,11 @@ if not WindUI then
 end
 
 local CapriDefaults = {
-    -- Ngôn ngữ & Âm thanh
+    -- Ngôn ngữ & Âm thanh & Ẩn text
     CapriLanguage = "Vietnamese",
     CapriSoundEnabled = true,
     CapriSoundVolume = 100,
+    CapriHideText = false,
 
     -- Giao diện & phím
     Theme = "Dark",
@@ -692,6 +697,7 @@ end
 
 _G.CapriLanguage = normalizeLanguage(_G.CapriLanguage)
 _G.CapriSoundVolume = math.clamp(tonumber(_G.CapriSoundVolume) or 100, 0, 200)
+_G.CapriHideText = (_G.CapriHideText == true)
 
 -- Chuẩn hóa giá trị cũ nếu từng lưu tiếng Trung trước đó
 do
@@ -710,7 +716,7 @@ do
 end
 
 -- ==========================================
--- HỆ THỐNG ÂM THANH & BANNER CHỮ MIX XANH LỤC - HỒNG CAPRI
+-- HỆ THỐNG ÂM THANH & BANNER CHỮ NỬA XANH LÁ - NỬA ĐỎ (KHÔNG VIỀN)
 -- ==========================================
 local CapriSounds = {
     HomeTab = "rbxassetid://111022649538175",
@@ -749,12 +755,6 @@ CaptionFrame.Visible = false
 CaptionFrame.Parent = CaptionGui
 Instance.new("UICorner", CaptionFrame).CornerRadius = UDim.new(0, 12)
 
-local CaptionStroke = Instance.new("UIStroke")
-CaptionStroke.Thickness = 1.5
-CaptionStroke.Transparency = 0.2
-CaptionStroke.Color = Color3.fromRGB(0, 255, 136)
-CaptionStroke.Parent = CaptionFrame
-
 local CaptionLabel = Instance.new("TextLabel")
 CaptionLabel.Name = "CaptionText"
 CaptionLabel.Size = UDim2.new(1, -24, 1, -8)
@@ -765,7 +765,7 @@ CaptionLabel.RichText = true
 CaptionLabel.TextScaled = true
 CaptionLabel.Font = Enum.Font.GothamBlack
 CaptionLabel.TextColor3 = Color3.new(1, 1, 1)
-CaptionLabel.TextStrokeTransparency = 0.15
+CaptionLabel.TextStrokeTransparency = 1
 CaptionLabel.Text = ""
 CaptionLabel.Parent = CaptionFrame
 
@@ -773,37 +773,64 @@ local activeSounds = {}
 local lastSoundPlayAt = {}
 local currentCaptionToken = 0
 
-local function buildMixedGreenPinkText(rawText)
+local function escapeXmlText(ch)
+    if ch == "<" then return "&lt;" end
+    if ch == ">" then return "&gt;" end
+    if ch == "&" then return "&amp;" end
+    return ch
+end
+
+local function buildHalfGreenHalfRedText(rawText)
     local str = tostring(rawText or "")
     if str == "" then return "" end
-    local greenHex = "#00FF88"
-    local pinkHex = "#FF55CC"
-    local out = {}
-    local idx = 0
+    local chars = {}
     for ch in str:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-        if ch == "<" then
-            ch = "&lt;"
-        elseif ch == ">" then
-            ch = "&gt;"
-        elseif ch == "&" then
-            ch = "&amp;"
-        end
-        if ch:match("%S") then
-            idx += 1
-            local hex = (idx % 2 == 1) and greenHex or pinkHex
-            table.insert(out, '<font color="' .. hex .. '">' .. ch .. "</font>")
+        table.insert(chars, ch)
+    end
+    local total = #chars
+    if total == 0 then return "" end
+
+    local halfIdx = math.ceil(total / 2)
+    local greenHex = "#00FF88"
+    local redHex = "#FF3B3B"
+
+    local leftParts = {}
+    local rightParts = {}
+    for i = 1, total do
+        local esc = escapeXmlText(chars[i])
+        if i <= halfIdx then
+            table.insert(leftParts, esc)
         else
-            table.insert(out, ch)
+            table.insert(rightParts, esc)
         end
+    end
+
+    local out = {}
+    if #leftParts > 0 then
+        table.insert(out, '<font color="' .. greenHex .. '">' .. table.concat(leftParts) .. "</font>")
+    end
+    if #rightParts > 0 then
+        table.insert(out, '<font color="' .. redHex .. '">' .. table.concat(rightParts) .. "</font>")
     end
     return table.concat(out)
 end
 
-local function refreshActiveCaptionLanguage()
-    if CaptionFrame.Visible and CaptionFrame:GetAttribute("CaptionKey") then
-        local cKey = tostring(CaptionFrame:GetAttribute("CaptionKey"))
-        CaptionLabel.Text = buildMixedGreenPinkText(tr(cKey))
+local function applyHideTextState()
+    local hidden = (_G.CapriHideText == true)
+    CaptionGui.Enabled = not hidden
+    if hidden then
+        CaptionFrame.Visible = false
+    elseif CaptionFrame:GetAttribute("CaptionKey") then
+        CaptionFrame.Visible = true
     end
+end
+
+local function refreshActiveCaptionLanguage()
+    if CaptionFrame:GetAttribute("CaptionKey") then
+        local cKey = tostring(CaptionFrame:GetAttribute("CaptionKey"))
+        CaptionLabel.Text = buildHalfGreenHalfRedText(tr(cKey))
+    end
+    applyHideTextState()
 end
 
 local function hideSoundCaption(token)
@@ -818,8 +845,9 @@ local function showSoundCaptionForSound(snd, captionKey, fallbackDuration)
     currentCaptionToken += 1
     local myToken = currentCaptionToken
     CaptionFrame:SetAttribute("CaptionKey", captionKey)
-    CaptionLabel.Text = buildMixedGreenPinkText(tr(captionKey))
-    CaptionFrame.Visible = true
+    CaptionLabel.Text = buildHalfGreenHalfRedText(tr(captionKey))
+    CaptionFrame.Visible = (_G.CapriHideText ~= true)
+    applyHideTextState()
 
     task.spawn(function()
         local elapsed = 0
@@ -1072,8 +1100,10 @@ local function LoadCapriConfig()
         end
         _G.CapriLanguage = normalizeLanguage(_G.CapriLanguage)
         _G.CapriSoundVolume = math.clamp(tonumber(_G.CapriSoundVolume) or 100, 0, 200)
+        _G.CapriHideText = (_G.CapriHideText == true)
         applySavedButtonPositions(decoded)
         ApplySoundVolumeToActive()
+        applyHideTextState()
     end
 end
 
@@ -1649,6 +1679,21 @@ do
         ctrl = uiControls.CapriSoundVolume,
         titleKey = "SoundVolumeTitle",
         descKey = "SoundVolumeDesc",
+    })
+
+    uiControls.CapriHideText = Tabs.Home:Toggle({
+        Title = tr("HideTextTitle"),
+        Desc = tr("HideTextDesc"),
+        Value = _G.CapriHideText == true,
+        Callback = Bind("CapriHideText", function(v)
+            _G.CapriHideText = (v == true)
+            applyHideTextState()
+        end),
+    })
+    registerTranslatable({
+        ctrl = uiControls.CapriHideText,
+        titleKey = "HideTextTitle",
+        descKey = "HideTextDesc",
     })
 
     -- Phần hiển thị ảnh avatar, Display Name và Username nằm ở cuối tab "home"
