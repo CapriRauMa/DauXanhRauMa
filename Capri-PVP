@@ -168,6 +168,13 @@ local CapriI18n = {
         AimAuto = "Tự aim",
         SilentAimPlayer = "Aim ẩn người chơi",
         CamLockPlayer = "Khóa camera người chơi",
+        FilterSection = "Bộ lọc mục tiêu",
+        IgnorePvPOff = "Bỏ qua PVP off",
+        IgnorePvPOffDesc = "Không aim vào người chơi đang tắt PVP",
+        IgnoreSameTeam = "Bỏ qua người chơi cùng team",
+        IgnoreSameTeamDesc = "Không aim vào người chơi cùng đội",
+        IgnoreSafeZone = "Bỏ qua safe zone",
+        IgnoreSafeZoneDesc = "Không aim vào người chơi đang ở vùng an toàn",
         SettingAimSection = "Setting aim",
         SilentAimPlayerRange = "Tầm xa Aim mục tiêu",
         Smoothness = "Độ mượt khóa camera",
@@ -180,6 +187,7 @@ local CapriI18n = {
         SuperHB = "Hitbox xe tải",
         SilentAimNPC = "Aim ẩn NPC / Quái",
         FastAttackCommF = "Đánh nhanh (CommF)",
+        BoatNoclip = "Xuyên tường thuyền (Boat Noclip)",
 
         -- Nút
         ESP = "ESP + Khoảng cách",
@@ -267,7 +275,6 @@ local CapriI18n = {
         UnlockFPS = "Mở khóa FPS (PC)",
         ClickJump = "Nhấp chuột trái lướt nhanh",
         BringMobs = "Gom quái (Mob Gather)",
-        AutoSoru = "Tự dùng Soru",
 
         -- Máy chủ
         RejoinServer = "Vào lại máy chủ hiện tại",
@@ -373,6 +380,13 @@ local CapriI18n = {
         AimAuto = "Auto aim",
         SilentAimPlayer = "Silent aim players",
         CamLockPlayer = "Camera lock players",
+        FilterSection = "Target filters",
+        IgnorePvPOff = "Skip PVP off",
+        IgnorePvPOffDesc = "Do not aim at players with PVP disabled",
+        IgnoreSameTeam = "Skip same team",
+        IgnoreSameTeamDesc = "Do not aim at players on the same team",
+        IgnoreSafeZone = "Skip safe zone",
+        IgnoreSafeZoneDesc = "Do not aim at players inside a safe zone",
         SettingAimSection = "Aim settings",
         SilentAimPlayerRange = "Target aim range",
         Smoothness = "Camera lock smoothness",
@@ -385,6 +399,7 @@ local CapriI18n = {
         SuperHB = "Truck Hitbox",
         SilentAimNPC = "Silent aim NPC / Mobs",
         FastAttackCommF = "Fast attack (CommF)",
+        BoatNoclip = "Boat Noclip",
 
         -- Buttons
         ESP = "ESP + Distance",
@@ -472,7 +487,6 @@ local CapriI18n = {
         UnlockFPS = "Unlock FPS (PC)",
         ClickJump = "Left-click dash",
         BringMobs = "Bring mobs",
-        AutoSoru = "Auto Soru",
 
         -- Server
         RejoinServer = "Rejoin current server",
@@ -589,6 +603,9 @@ local CapriDefaults = {
     AimMode = "Gần nhất",
     CamLock_Player = false,
     SilentAim_Player = false,
+    IgnorePvPOff = false,
+    IgnoreSameTeam = false,
+    IgnoreSafeZone = false,
     SilentAimPlayerRange = 700,
     AimbotMode = "Zone",
     AimbotRadius = 250,
@@ -598,6 +615,7 @@ local CapriDefaults = {
     SuperHB = false,
     SilentAim_NPC = false,
     FastAttack = false,
+    BoatNoclip = false,
     Aim360 = false,
     NormalZone_Active = true,
     SuperZone_Active = false,
@@ -676,7 +694,6 @@ local CapriDefaults = {
     ClickJump = false,
     BringMobs = false,
     currentZoom = 0,
-    AutoSoru = false,
 
     -- Server
     ServerRegion = "Singapore",
@@ -1522,7 +1539,7 @@ local function applyAllTranslations()
                 pcall(function() ctrl:SetDesc(tr(item.descKey, arg)) end)
             end
             if type(item.onRefresh) == "function" then
-                pcall(item.onRefresh, ctrl)
+                pcall(function() item.onRefresh(ctrl) end)
             end
         end
     end
@@ -2354,9 +2371,105 @@ do
 end
 
 -- ==========================================
--- PLAYER TAB: CHỌN PLAYER, LÀM MỚI PLAYER, AIM PLAYER, CHẾ ĐỘ AIM & SETTING AIM
+-- PLAYER TAB: CHỌN PLAYER, LÀM MỚI PLAYER, AIM PLAYER, BỘ LỌC & SETTING AIM
 -- ==========================================
 do
+    local SafeZonePositions = {
+        World1 = {
+            { pos = Vector3.new(-3000, 250, 2057), radius = 700 },
+            { pos = Vector3.new(1101, 16, 1446), radius = 400 },
+        },
+        World2 = {
+            { pos = Vector3.new(-12, 29, 2840), radius = 200 },
+            { pos = Vector3.new(-376, 149, 307), radius = 150 },
+            { pos = Vector3.new(-6437, 306, -4730), radius = 150 },
+        },
+        World3 = {
+            { pos = Vector3.new(-338, 21, 5539), radius = 200 },
+            { pos = Vector3.new(-12550, 337, -7506), radius = 400 },
+            { pos = Vector3.new(-5046, 315, -2993), radius = 300 },
+            { pos = Vector3.new(-16228, 9, 443), radius = 300 },
+            { pos = Vector3.new(28695, 14959, -81), radius = 10000 },
+            { pos = Vector3.new(9637, -1989, 9618), radius = 10000 },
+        },
+    }
+
+    local function getCapriSafeZones()
+        if World1 then
+            return SafeZonePositions.World1
+        elseif World2 then
+            return SafeZonePositions.World2
+        elseif World3 then
+            return SafeZonePositions.World3
+        end
+        return nil
+    end
+
+    local function isPlayerPvPOff(plr)
+        if not plr then return true end
+        return plr:GetAttribute("PvpDisabled") == true
+    end
+
+    local function isPlayerSameTeam(plr)
+        if not plr or not LocalPlayer.Team or not plr.Team then return false end
+        return plr.Team == LocalPlayer.Team
+    end
+
+    local function isPlayerInSafeZone(plr)
+        if not plr or not plr.Character then return false end
+        local char = plr.Character
+        if char:FindFirstChild("TempSafeZone") then return true end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hrp then return false end
+
+        local origin = Workspace:FindFirstChild("_WorldOrigin")
+        local liveZones = origin and origin:FindFirstChild("SafeZones")
+        if liveZones then
+            local pos = hrp.Position
+            for _, zone in ipairs(liveZones:GetChildren()) do
+                if zone:IsA("BasePart") then
+                    local mesh = zone:FindFirstChildOfClass("SpecialMesh")
+                    local radius = mesh and (mesh.Scale.X * 0.5) or (zone.Size.X * 0.5)
+                    if (zone.Position - pos).Magnitude <= radius then
+                        return true
+                    end
+                end
+            end
+        end
+
+        local zones = getCapriSafeZones()
+        if not zones then return false end
+        local pos = hrp.Position
+        for _, zone in ipairs(zones) do
+            if (pos - zone.pos).Magnitude <= zone.radius then
+                return true
+            end
+        end
+        return false
+    end
+
+    -- Khi bật nút nào thì KHÔNG aim vào nhóm người chơi thuộc điều kiện đó
+    getgenv().CapriIsValidPlayerTarget = function(plr)
+        if not plr or plr == LocalPlayer or not plr.Character then
+            return false
+        end
+        local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+        local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
+        if not hum or not hrp or hum.Health <= 0 then
+            return false
+        end
+        if _G.IgnorePvPOff and isPlayerPvPOff(plr) then
+            return false
+        end
+        if _G.IgnoreSameTeam and isPlayerSameTeam(plr) then
+            return false
+        end
+        if _G.IgnoreSafeZone and isPlayerInSafeZone(plr) then
+            return false
+        end
+        return true
+    end
+
     local aimPlayerDrop = Tabs.Player:Dropdown({
         Title = tr("SelectAimPlayer"),
         Values = getPlayerList(),
@@ -2426,6 +2539,39 @@ do
         end),
     })
     registerTranslatable({ ctrl = uiControls.CamLock_Player, titleKey = "CamLockPlayer" })
+
+    local FilterSec = Tabs.Player:Section({ Title = tr("FilterSection") })
+    registerTranslatable({ ctrl = FilterSec, titleKey = "FilterSection" })
+
+    uiControls.IgnorePvPOff = FilterSec:Toggle({
+        Title = tr("IgnorePvPOff"),
+        Desc = tr("IgnorePvPOffDesc"),
+        Value = _G.IgnorePvPOff == true,
+        Callback = Bind("IgnorePvPOff", function(v)
+            _G.IgnorePvPOff = (v == true)
+        end),
+    })
+    registerTranslatable({ ctrl = uiControls.IgnorePvPOff, titleKey = "IgnorePvPOff", descKey = "IgnorePvPOffDesc" })
+
+    uiControls.IgnoreSameTeam = FilterSec:Toggle({
+        Title = tr("IgnoreSameTeam"),
+        Desc = tr("IgnoreSameTeamDesc"),
+        Value = _G.IgnoreSameTeam == true,
+        Callback = Bind("IgnoreSameTeam", function(v)
+            _G.IgnoreSameTeam = (v == true)
+        end),
+    })
+    registerTranslatable({ ctrl = uiControls.IgnoreSameTeam, titleKey = "IgnoreSameTeam", descKey = "IgnoreSameTeamDesc" })
+
+    uiControls.IgnoreSafeZone = FilterSec:Toggle({
+        Title = tr("IgnoreSafeZone"),
+        Desc = tr("IgnoreSafeZoneDesc"),
+        Value = _G.IgnoreSafeZone == true,
+        Callback = Bind("IgnoreSafeZone", function(v)
+            _G.IgnoreSafeZone = (v == true)
+        end),
+    })
+    registerTranslatable({ ctrl = uiControls.IgnoreSafeZone, titleKey = "IgnoreSafeZone", descKey = "IgnoreSafeZoneDesc" })
 
     local AimSettingSec = Tabs.Player:Section({ Title = tr("SettingAimSection") })
     registerTranslatable({ ctrl = AimSettingSec, titleKey = "SettingAimSection" })
@@ -2513,6 +2659,100 @@ registerTranslatable({ ctrl = uiControls.SilentAim_NPC, titleKey = "SilentAimNPC
 
 uiControls.FastAttack = Tabs.Super:Toggle({ Title = tr("FastAttackCommF"), Value = _G.FastAttack, Callback = Bind("FastAttack") })
 registerTranslatable({ ctrl = uiControls.FastAttack, titleKey = "FastAttackCommF" })
+
+-- Boat Noclip (lấy từ RJR đưa vào tab Siêu Bá Khí)
+do
+    local BoatNoclip = {
+        gen = 0,
+        boat = nil,
+        saved = setmetatable({}, { __mode = "k" }),
+    }
+
+    local function BoatNoclipStrip(part)
+        if part:IsA("BasePart") and part.CanCollide then
+            BoatNoclip.saved[part] = true
+            part.CanCollide = false
+        end
+    end
+
+    local function BoatNoclipClear()
+        for part in pairs(BoatNoclip.saved) do
+            BoatNoclip.saved[part] = nil
+            if part.Parent then
+                pcall(function()
+                    part.CanCollide = true
+                end)
+            end
+        end
+        BoatNoclip.boat = nil
+    end
+
+    local function BoatNoclipRiding()
+        local char = LocalPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local seat = hum and hum.SeatPart
+        if not seat then return nil end
+        local boats = Workspace:FindFirstChild("Boats")
+        if not boats then return nil end
+        for _, boat in ipairs(boats:GetChildren()) do
+            if seat:IsDescendantOf(boat) then
+                return boat
+            end
+        end
+        return nil
+    end
+
+    local function BoatNoclipTick()
+        local boat = BoatNoclipRiding()
+        if boat ~= BoatNoclip.boat then
+            BoatNoclipClear()
+            BoatNoclip.boat = boat
+        end
+        if not boat then return end
+        for _, d in ipairs(boat:GetDescendants()) do
+            BoatNoclipStrip(d)
+        end
+        local char = LocalPlayer.Character
+        if char then
+            for _, d in ipairs(char:GetDescendants()) do
+                BoatNoclipStrip(d)
+            end
+        end
+    end
+
+    function BoatNoclip.Start()
+        BoatNoclip.gen = BoatNoclip.gen + 1
+        local gen = BoatNoclip.gen
+        task.spawn(function()
+            while BoatNoclip.gen == gen and _G.BoatNoclip do
+                pcall(BoatNoclipTick)
+                task.wait(0.1)
+            end
+        end)
+    end
+
+    function BoatNoclip.Stop()
+        BoatNoclip.gen = BoatNoclip.gen + 1
+        BoatNoclipClear()
+    end
+
+    uiControls.BoatNoclip = Tabs.Super:Toggle({
+        Title = tr("BoatNoclip"),
+        Value = _G.BoatNoclip,
+        Callback = Bind("BoatNoclip", function(v)
+            if v then
+                BoatNoclip.Start()
+            else
+                BoatNoclip.Stop()
+            end
+        end),
+    })
+    registerTranslatable({ ctrl = uiControls.BoatNoclip, titleKey = "BoatNoclip" })
+
+    if _G.BoatNoclip then
+        BoatNoclip.Start()
+    end
+end
 
 uiControls.ESP = Tabs.Utility:Toggle({ Title = tr("ESP"), Value = _G.ESP, Callback = Bind("ESP") })
 registerTranslatable({ ctrl = uiControls.ESP, titleKey = "ESP" })
@@ -3053,7 +3293,7 @@ end
 -- TIỆN ÍCH (MISC) TAB
 -- ==========================================
 do
-    local jumpConn, noclipConn, walkWaterT, remWaterT, clickJumpConn, bringConn, soruT
+    local jumpConn, noclipConn, walkWaterT, remWaterT, clickJumpConn, bringConn
 
     local transSpeedInput = Tabs.Misc:Input({ Title = tr("TranslateSpeed"), Value = tostring(_G.translateSpeed), Callback = function(v) local n = tonumber(v); if n then _G.translateSpeed = math.clamp(n, 1, 2000); SaveCapriConfig() end end })
     registerTranslatable({ ctrl = transSpeedInput, titleKey = "TranslateSpeed" })
@@ -3244,39 +3484,6 @@ do
         end
     end) })
     registerTranslatable({ ctrl = uiControls.BringMobs, titleKey = "BringMobs" })
-
-    uiControls.AutoSoru = Tabs.Misc:Toggle({ Title = tr("AutoSoru"), Value = _G.AutoSoru, Callback = Bind("AutoSoru", function(v)
-        if soruT then task.cancel(soruT); soruT = nil end
-        if v then
-            soruT = task.spawn(function()
-                while _G.AutoSoru do
-                    pcall(function()
-                        local myR = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-                        if not myR then return end
-                        local best, bestD = nil, math.huge
-                        for _, p in ipairs(Players:GetPlayers()) do
-                            if p ~= LocalPlayer and p.Character then
-                                local r = p.Character:FindFirstChild("HumanoidRootPart")
-                                local h = p.Character:FindFirstChildOfClass("Humanoid")
-                                if r and h and h.Health > 0 then
-                                    local d = (r.Position - myR.Position).Magnitude
-                                    if d < bestD then best, bestD = r, d end
-                                end
-                            end
-                        end
-                        if best then
-                            local pos = (best.CFrame * CFrame.new(0, 0, 3)).Position
-                            local sCF = myR.CFrame
-                            local eCF = (sCF - sCF.Position) + pos + Vector3.new(0, myR.Size.Y * 1.5, 0)
-                            ReplicatedStorage.Remotes.CommE:FireServer("Soru", sCF, eCF, Workspace:GetServerTimeNow(), math.random(1, 999999999))
-                        end
-                    end)
-                    task.wait(1)
-                end
-            end)
-        end
-    end) })
-    registerTranslatable({ ctrl = uiControls.AutoSoru, titleKey = "AutoSoru" })
 end
 
 -- ==========================================
@@ -3459,6 +3666,9 @@ local function getSelectedPlayerTargetPart(myRoot, maxRange)
     if targetName == "" then return nil end
     local plr = Players:FindFirstChild(targetName)
     if not plr or plr == LocalPlayer or not plr.Character then return nil end
+    if getgenv().CapriIsValidPlayerTarget and not getgenv().CapriIsValidPlayerTarget(plr) then
+        return nil
+    end
     local hPart = plr.Character:FindFirstChild("HumanoidRootPart")
     local hum = plr.Character:FindFirstChildOfClass("Humanoid")
     if not hPart or not hum or hum.Health <= 0 then return nil end
@@ -3499,11 +3709,16 @@ task.spawn(function()
                 end
 
                 for _, char in ipairs(candidates) do
+                    local ownerPlr = Players:GetPlayerFromCharacter(char)
+                    local isNPC = (ownerPlr == nil)
+                    if not isNPC and getgenv().CapriIsValidPlayerTarget and not getgenv().CapriIsValidPlayerTarget(ownerPlr) then
+                        continue
+                    end
+
                     local hPart = char:FindFirstChild("HumanoidRootPart")
                     local hum = char:FindFirstChildOfClass("Humanoid")
                     if hPart and hum and hum.Health > 0 then
                         local mag = (hPart.Position - root.Position).Magnitude
-                        local isNPC = Players:GetPlayerFromCharacter(char) == nil
                         local allowedDist = isNPC and (_G.MaxDist or 700) or playerAimRange
                         if mag <= allowedDist then
                             if (isNPC and _G.SilentAim_NPC) or (not isNPC and (_G.SilentAim_Player or _G.CamLock_Player)) then
