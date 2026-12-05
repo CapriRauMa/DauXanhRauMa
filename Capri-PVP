@@ -135,8 +135,6 @@ local CapriI18n = {
         FastAttackMode = "Chế độ đánh nhanh",
         FastAttackMobs = "Đánh nhanh quái",
         FastAttackPlayer = "Đánh nhanh người chơi",
-        GunM1Mobs = "Bắn M1 quái",
-        GunM1Player = "Bắn M1 người chơi",
         FruitM1 = "Đánh thường trái ác quỷ",
         VoidFruitM1 = "Đánh trái ác quỷ tầm xa",
         AutoHaki = "Tự bật Haki vũ trang",
@@ -347,8 +345,6 @@ local CapriI18n = {
         FastAttackMode = "Fast attack mode",
         FastAttackMobs = "Fast attack mobs",
         FastAttackPlayer = "Fast attack players",
-        GunM1Mobs = "Gun M1 mobs",
-        GunM1Player = "Gun M1 players",
         FruitM1 = "Blox Fruit M1",
         VoidFruitM1 = "Long-range Blox Fruit M1",
         AutoHaki = "Auto Buso Haki",
@@ -573,12 +569,10 @@ local CapriDefaults = {
     Theme = "Dark",
     ToggleKey = "G",
 
-    -- Main: Fast Attack / Gun M1 / Fruit M1 / Auto Skills
+    -- Main: Fast Attack / Fruit M1 / Auto Skills
     FastAttackMode = "Mode 2",
     FastAttackMobs = false,
     FastAttackPlayer = false,
-    GunM1Mobs = false,
-    GunM1Player = false,
     FruitM1 = false,
     VoidFruitM1 = false,
     AutoHaki = false,
@@ -1913,7 +1907,7 @@ AimBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ==========================================
--- MAIN TAB: FAST ATTACK, GUN M1, FRUIT M1, AUTO V3/V4/HAKI/KEN/FLEE
+-- MAIN TAB: FAST ATTACK, FRUIT M1, AUTO V3/V4/HAKI/KEN/FLEE
 -- ==========================================
 do
     local M1_RANGE = 500
@@ -2022,130 +2016,6 @@ do
 
     uiControls.FastAttackPlayer = Tabs.Main:Toggle({ Title = tr("FastAttackPlayer"), Value = _G.FastAttackPlayer, Callback = Bind("FastAttackPlayer") })
     registerTranslatable({ ctrl = uiControls.FastAttackPlayer, titleKey = "FastAttackPlayer" })
-
-    -- Gun M1 Mobs & M1 Gun Player
-    local ShootGunEvent = Net:WaitForChild("RE/ShootGunEvent")
-    local Validator2 = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Validator2")
-    local shootFunc, idx, dragonReady = nil, {}, false
-    local LIMB_PARTS = { "Head", "UpperTorso", "LowerTorso", "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "HumanoidRootPart" }
-
-    local function getLimb(char)
-        if not char then return nil end
-        local pool = {}
-        for _, n in ipairs(LIMB_PARTS) do
-            local p = char:FindFirstChild(n)
-            if p and p:IsA("BasePart") then pool[#pool + 1] = p end
-        end
-        return #pool > 0 and pool[math.random(1, #pool)] or char:FindFirstChild("HumanoidRootPart")
-    end
-
-    local function initDragon()
-        if dragonReady then return end
-        local ok = pcall(function()
-            local cc = require(ReplicatedStorage:WaitForChild("Controllers"):WaitForChild("CombatController"))
-            for _, v in ipairs(debug.getupvalues(cc.Attack)) do
-                if type(v) == "function" then
-                    for i, uv in ipairs(debug.getupvalues(v)) do
-                        if uv == 727595 then
-                            shootFunc = v
-                            idx = { u25 = i - 3, u21 = i - 2, u24 = i - 1, u20 = i, u22 = i + 1, u23 = i + 2, u26 = i + 3 }
-                            break
-                        end
-                    end
-                    if shootFunc then break end
-                end
-            end
-        end)
-        if ok and shootFunc then dragonReady = true end
-    end
-
-    local function fireDragon(pos, hit)
-        if not shootFunc then return end
-        if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
-        local u20 = debug.getupvalue(shootFunc, idx.u20)
-        local u21 = debug.getupvalue(shootFunc, idx.u21)
-        local u22 = debug.getupvalue(shootFunc, idx.u22)
-        local u23 = debug.getupvalue(shootFunc, idx.u23)
-        local u24 = debug.getupvalue(shootFunc, idx.u24)
-        local u25 = debug.getupvalue(shootFunc, idx.u25)
-        local u26 = debug.getupvalue(shootFunc, idx.u26)
-        local u79 = u25 * u21
-        local u80 = (u24 * u21 + u25 * u20) % u22
-        u80 = (u80 * u22 + u79) % u23
-        u24 = math.floor(u80 / u22)
-        u25 = u80 - u24 * u22
-        u26 = u26 + 1
-        debug.setupvalue(shootFunc, idx.u24, u24)
-        debug.setupvalue(shootFunc, idx.u25, u25)
-        debug.setupvalue(shootFunc, idx.u26, u26)
-        Validator2:FireServer(math.floor(u80 / u23 * 16777215), u26)
-        ShootGunEvent:FireServer(pos, { hit })
-    end
-
-    local function nearestMobPart(maxDist)
-        local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-        if not myHRP then return nil end
-        local best, bestD = nil, maxDist
-        local enemies = Workspace:FindFirstChild("Enemies")
-        if enemies then
-            for _, e in ipairs(enemies:GetChildren()) do
-                local hrp = e:FindFirstChild("HumanoidRootPart")
-                local hum = e:FindFirstChildOfClass("Humanoid")
-                if hrp and hum and hum.Health > 0 then
-                    local d = (hrp.Position - myHRP.Position).Magnitude
-                    if d < bestD then bestD, best = d, getLimb(e) or hrp end
-                end
-            end
-        end
-        return best
-    end
-
-    local function nearestPlayerPart(maxDist)
-        local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-        if not myHRP then return nil end
-        local best, bestD = nil, maxDist
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p ~= LocalPlayer and p.Character and p:GetAttribute("PvpDisabled") ~= true then
-                local hrp = p.Character:FindFirstChild("HumanoidRootPart")
-                local hum = p.Character:FindFirstChildOfClass("Humanoid")
-                if hrp and hum and hum.Health > 0 then
-                    local d = (hrp.Position - myHRP.Position).Magnitude
-                    if d < bestD then bestD, best = d, getLimb(p.Character) or hrp end
-                end
-            end
-        end
-        return best
-    end
-
-    task.spawn(function()
-        while not dragonReady do initDragon(); task.wait(1) end
-        while task.wait(0.05) do
-            local tool = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool")
-            if not tool then continue end
-            if _G.GunM1Mobs and tool.Name == "Dragonstorm" then
-                local mTarget = nearestMobPart(450)
-                if mTarget then fireDragon(mTarget.Position, mTarget) end
-            end
-            if _G.GunM1Player then
-                local pTarget = nearestPlayerPart(450)
-                if pTarget then
-                    local pred = pTarget.Position + ((pTarget.AssemblyLinearVelocity or Vector3.zero) * (_G.PredictionStrength or 0.165))
-                    if tool.Name == "Dragonstorm" then
-                        fireDragon(pred, pTarget)
-                    elseif tool.ToolTip == "Gun" then
-                        if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
-                        pcall(function() ShootGunEvent:FireServer(pred, { pTarget }) end)
-                    end
-                end
-            end
-        end
-    end)
-
-    uiControls.GunM1Mobs = Tabs.Main:Toggle({ Title = tr("GunM1Mobs"), Value = _G.GunM1Mobs, Callback = Bind("GunM1Mobs") })
-    registerTranslatable({ ctrl = uiControls.GunM1Mobs, titleKey = "GunM1Mobs" })
-
-    uiControls.GunM1Player = Tabs.Main:Toggle({ Title = tr("GunM1Player"), Value = _G.GunM1Player, Callback = Bind("GunM1Player") })
-    registerTranslatable({ ctrl = uiControls.GunM1Player, titleKey = "GunM1Player" })
 
     -- Fruit M1 & Void Fruit M1
     local function getFruitTool()
