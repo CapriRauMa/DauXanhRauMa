@@ -314,7 +314,7 @@ local CapriI18n = {
         TabMain = "Main",
         TabPvP = "PVP",
         TabPlayer = "Player",
-        TabMacro = "Macro",
+        TabMacro = "Marco",
         TabSuper = "Super Haki",
         TabShop = "Shop",
         TabESP = "ESP",
@@ -1434,7 +1434,6 @@ local function MacroEquipAndWait(weaponLabel, token)
     if not hum or hum.Sit then return nil end
     local tool = MacroFindWeapon(weaponLabel)
     if not tool then
-        -- Nếu không tìm thấy đúng ToolTip nhưng đang cầm sẵn Tool trên tay thì vẫn dùng tiếp chiêu thay vì bỏ qua
         local char = LocalPlayer.Character
         return char and char:FindFirstChildOfClass("Tool") or nil
     end
@@ -1461,7 +1460,6 @@ local function MacroEquipAndWait(weaponLabel, token)
     if equipped == tool then
         return tool
     end
-    -- Fallback: nếu chưa kịp đổi kịp nhưng vẫn có Tool hoặc Backpack có tool thì trả về để không bỏ lỡ skill
     return equipped or tool
 end
 
@@ -1612,17 +1610,14 @@ local function ExecuteMacroStepSequential(step, token)
     if not step or step.Enabled == false then return end
     if not isMacroRunValid(token) then return end
 
-    -- Bước 1: Trang bị vũ khí và đợi hoàn tất trước khi sang hành động tiếp theo
     local tool = MacroEquipAndWait(step.Weapon, token)
     if not isMacroRunValid(token) then return end
 
-    -- Bước 2: Nhảy xong mới tới các bước tiếp theo
     if tonumber(step.JumpCount) and tonumber(step.JumpCount) > 0 then
         MacroPerformJumps(step.JumpCount, token)
         if not isMacroRunValid(token) then return end
     end
 
-    -- Bước 3: Chạy aim camera & giữ phím chiêu tuần tự (chờ xong hoàn toàn mới sang chiêu kế)
     local holdSec = math.clamp(tonumber(step.Hold) or 0.1, 0.08, 3)
     if step.AimCamera then
         MacroAimCamera(holdSec + 0.12, token)
@@ -1632,7 +1627,6 @@ local function ExecuteMacroStepSequential(step, token)
     MacroHoldKey(tool, step.Key, holdSec, token)
     if not isMacroRunValid(token) then return end
 
-    -- Bước 4: Đợi đủ Delay của chiêu hiện tại mới trả quyền cho vòng lặp sang chiêu kế tiếp
     local delaySec = math.max(tonumber(step.Delay) or 0, 0)
     local waited = 0
     while waited < delaySec do
@@ -1646,9 +1640,6 @@ end
 local function ToggleCapriMacro()
     if MacroStore.IsRunning then
         StopCapriMacro()
-        pcall(function()
-            WindUI:Notify({ Title = "Capri Macro", Content = "Đã dừng Macro", Duration = 2 })
-        end)
         return
     end
 
@@ -1779,7 +1770,6 @@ local tabTitleKeys = {
     Settings = "TabSettings",
 }
 
--- Đặt tab "home" ở vị trí đầu tiên trên danh sách tab
 local Tabs = {
     Home = Window:Tab({ Title = tr("TabHome"), Icon = "home" }),
     Main = Window:Tab({ Title = tr("TabMain") }),
@@ -1808,7 +1798,6 @@ local function setTabTitle(tabKey, newTitle)
     end)
 end
 
--- Gắn âm thanh và banner chữ chạy khi bấm vào từng tab (Home / Marco / Siêu Bá Khí / Các tab khác)
 local function OnTabSelected(tabKey)
     if tabKey == "Home" then
         PlayCapriSound(CapriSounds.HomeTab, 1, 0.15, "SoundCaptionHome", 3.5)
@@ -1845,7 +1834,6 @@ for tabKey, tabObj in pairs(Tabs) do
     end
 end
 
--- Theo dõi chuyển tab trực tiếp trên GUI của WindUI để đảm bảo luôn phát khi bấm tab
 task.spawn(function()
     local hookCount = 0
     local function hookButton(inst)
@@ -2149,7 +2137,6 @@ do
         descKey = "HideTextDesc",
     })
 
-    -- Phần hiển thị ảnh avatar, Display Name và Username nằm ở cuối tab "home"
     Tabs.Home:Divider()
 
     local okCard = pcall(function()
@@ -2465,7 +2452,6 @@ do
     uiControls.FastAttackPlayer = Tabs.Main:Toggle({ Title = tr("FastAttackPlayer"), Value = _G.FastAttackPlayer, Callback = Bind("FastAttackPlayer") })
     registerTranslatable({ ctrl = uiControls.FastAttackPlayer, titleKey = "FastAttackPlayer" })
 
-    -- Fruit M1 & Void Fruit M1
     local function getFruitTool()
         for _, src in ipairs({ LocalPlayer.Character, LocalPlayer:FindFirstChild("Backpack") }) do
             if src then
@@ -2542,7 +2528,6 @@ do
     uiControls.VoidFruitM1 = Tabs.Main:Toggle({ Title = tr("VoidFruitM1"), Value = _G.VoidFruitM1, Callback = Bind("VoidFruitM1") })
     registerTranslatable({ ctrl = uiControls.VoidFruitM1, titleKey = "VoidFruitM1" })
 
-    -- Auto Haki / Ken / V3 / V4 / Flee
     task.spawn(function()
         local commF = ReplicatedStorage:FindFirstChild("Remotes") and ReplicatedStorage.Remotes:FindFirstChild("CommF_")
         while true do
@@ -2766,7 +2751,6 @@ do
         return false
     end
 
-    -- Khi bật nút nào thì KHÔNG aim vào nhóm người chơi thuộc điều kiện đó
     getgenv().CapriIsValidPlayerTarget = function(plr)
         if not plr or plr == LocalPlayer or not plr.Character then
             return false
@@ -2964,7 +2948,7 @@ do
 end
 
 -- ==========================================
--- TAB MARCO (1 THANH DỒN SKILL KEY & XÓA TỪNG CÁI)
+-- TAB MARCO (1 THANH DỒN SKILL KEY, XÓA TỪNG CÁI & XÓA MACRO ĐÃ LƯU)
 -- ==========================================
 do
     Tabs.Macro:Section({ Title = "Quản lý Macro" })
@@ -3157,6 +3141,75 @@ do
         end,
     })
 
+    Tabs.Macro:Button({
+        Title = "Xóa Macro đã lưu",
+        Desc = "Xóa Macro đang chọn trong danh sách đã lưu",
+        Callback = function()
+            local targetName = MacroStore.SelectedMacro
+            if not targetName or not MacroStore.SavedMacros[targetName] then
+                notifyCapri("Capri Macro", "Không tìm thấy Macro đã lưu để xóa!", 2)
+                return
+            end
+
+            StopCapriMacro()
+            MacroStore.SavedMacros[targetName] = nil
+
+            local remainingNames = GetSavedMacroNames()
+            if #remainingNames == 0 then
+                MacroStore.SavedMacros["MacDinh"] = {
+                    {
+                        Weapon = "Melee",
+                        Key = "Z",
+                        Hold = 0.1,
+                        AimCamera = true,
+                        JumpCount = 1,
+                        Delay = 0.25,
+                        Enabled = true,
+                    },
+                }
+                remainingNames = { "MacDinh" }
+            end
+
+            local nextMacro = remainingNames[1]
+            MacroStore.SelectedMacro = nextMacro
+            MacroStore.DraftSteps = {}
+            if type(MacroStore.SavedMacros[nextMacro]) == "table" then
+                for _, s in ipairs(MacroStore.SavedMacros[nextMacro]) do
+                    table.insert(MacroStore.DraftSteps, {
+                        Weapon = s.Weapon,
+                        Key = s.Key,
+                        Hold = s.Hold,
+                        AimCamera = s.AimCamera,
+                        JumpCount = s.JumpCount,
+                        Delay = s.Delay,
+                        Enabled = s.Enabled ~= false,
+                    })
+                end
+            end
+
+            SelectedIndexToRemove = 1
+            RefreshSkillBarUI()
+            SaveMacrosToDisk()
+
+            if SelectMacroDropdown then
+                if type(SelectMacroDropdown.Refresh) == "function" then
+                    pcall(function()
+                        SelectMacroDropdown:Refresh(GetSavedMacroNames(), true)
+                        if type(SelectMacroDropdown.Select) == "function" then
+                            SelectMacroDropdown:Select(nextMacro)
+                        end
+                    end)
+                elseif type(SelectMacroDropdown.Set) == "function" then
+                    pcall(function()
+                        SelectMacroDropdown:Set(nextMacro)
+                    end)
+                end
+            end
+
+            notifyCapri("Capri Macro", "Đã xóa Macro '" .. tostring(targetName) .. "'", 2)
+        end,
+    })
+
     Tabs.Macro:Section({ Title = "Thanh Skill Key (Xóa từng chiêu)" })
 
     SkillListParagraph = Tabs.Macro:Paragraph({
@@ -3321,7 +3374,6 @@ registerTranslatable({ ctrl = uiControls.SilentAim_NPC, titleKey = "SilentAimNPC
 uiControls.FastAttack = Tabs.Super:Toggle({ Title = tr("FastAttackCommF"), Value = _G.FastAttack, Callback = Bind("FastAttack") })
 registerTranslatable({ ctrl = uiControls.FastAttack, titleKey = "FastAttackCommF" })
 
--- Boat Noclip (lấy từ RJR đưa vào tab Siêu Bá Khí)
 do
     local BoatNoclip = {
         gen = 0,
@@ -4310,7 +4362,6 @@ do
     registerTranslatable({ ctrl = reloadCfgBtn, titleKey = "ReloadConfigBtn" })
 end
 
--- Áp dụng ngôn ngữ ngay lần chạy đầu nếu file cấu hình lưu sẵn English
 if normalizeLanguage(_G.CapriLanguage) == "English" then
     applyAllTranslations()
 end
@@ -4654,5 +4705,4 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- Phát âm thanh khi execute xong script
 PlayCapriSound(CapriSounds.Execute, 1, 0.2)
