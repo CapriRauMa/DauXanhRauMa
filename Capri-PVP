@@ -16,6 +16,7 @@ local LocalPlayer = Players.LocalPlayer
 
 local CONFIG_FILE = "Capri_Independent_Config.json"
 local LEGACY_CAPRI_FILE = "CapriHub_Combat_V4.json"
+local MACRO_FILE = "Capri_Macro_Data.json"
 
 -- Dọn dẹp GUI nổi, bridge, sound container, banner và Drawing cũ nếu chạy lại script
 pcall(function()
@@ -99,6 +100,7 @@ local CapriI18n = {
         TabMain = "Main",
         TabPvP = "PVP",
         TabPlayer = "Player",
+        TabMacro = "Marco",
         TabSuper = "Siêu Bá Khí",
         TabShop = "Shop",
         TabESP = "ESP",
@@ -193,6 +195,9 @@ local CapriI18n = {
         CamLockActive = "Dùng nút khóa nổi",
         ShowZone = "Hiện vùng Zone",
         AimActive = "Dùng nút Aim nổi",
+        MacroButtonActive = "Nút nổi chạy Macro",
+        MacroHotkeyTitle = "Phím tắt bật/tắt Macro (PC)",
+        MacroHotkeyDesc = "Tùy chọn phím trên bàn phím để chạy hoặc dừng Macro",
         SaveSettingsBtn = "Lưu cài đặt",
         SavedSettingsDesc = "Đã lưu cài đặt!",
 
@@ -309,6 +314,7 @@ local CapriI18n = {
         TabMain = "Main",
         TabPvP = "PVP",
         TabPlayer = "Player",
+        TabMacro = "Macro",
         TabSuper = "Super Haki",
         TabShop = "Shop",
         TabESP = "ESP",
@@ -403,6 +409,9 @@ local CapriI18n = {
         CamLockActive = "Use floating lock button",
         ShowZone = "Show Zone area",
         AimActive = "Use floating Aim button",
+        MacroButtonActive = "Floating Macro button",
+        MacroHotkeyTitle = "Macro toggle keybind (PC)",
+        MacroHotkeyDesc = "Choose a keyboard key to run or stop Macro",
         SaveSettingsBtn = "Save settings",
         SavedSettingsDesc = "Settings saved!",
 
@@ -568,6 +577,7 @@ local CapriDefaults = {
     -- Giao diện & phím
     Theme = "Dark",
     ToggleKey = "G",
+    MacroHotkey = "V",
 
     -- Main: Fast Attack / Fruit M1 / Auto Skills
     FastAttackMode = "Mode 2",
@@ -630,11 +640,13 @@ local CapriDefaults = {
     CamLock_Active = false,
     ShowZone = false,
     Aim_Active = false,
+    MacroButton_Active = false,
     CamBtnPos = { 0.88, 0, 0.45, 0 },
     AimBtnPos = { 0.88, 0, 0.32, 0 },
     JumpBtnPos = { 0.88, 0, 0.58, 0 },
     V4BtnPos = { 0.88, 0, 0.71, 0 },
     DashBtnPos = { 0.78, 0, 0.58, 0 },
+    MacroBtnPos = { 0.78, 0, 0.22, 0 },
     ZoneBtnPos = { 0.5, 0, 0.5, 0 },
 
     -- ESP chi tiết kiểu RJR
@@ -734,6 +746,7 @@ local CapriSounds = {
     KillPlayer = "rbxassetid://115284993831957",
     OtherTab = "rbxassetid://119210716372596",
     SuperTab = "rbxassetid://140552448532909",
+    MacroTab = "rbxassetid://122072649141432",
     Execute = "rbxassetid://114929007831297",
     PlayerDeath = "rbxassetid://121353912641163",
     FeatureOff = "rbxassetid://81769795122427",
@@ -1042,6 +1055,7 @@ local AimBtn = createCircleBtn("CapriAimBtn", "AIM", CapriDefaults.AimBtnPos, Co
 local JumpBtn = createCircleBtn("CapriJumpBtn", "JUMP", CapriDefaults.JumpBtnPos, Color3.new(1, 1, 1), 10)
 local V4Btn = createCircleBtn("CapriV4Btn", "Y", CapriDefaults.V4BtnPos, Color3.fromRGB(0, 255, 128), 16)
 local DashBtn = createCircleBtn("CapriDashBtn", "DASH", CapriDefaults.DashBtnPos, Color3.fromRGB(0, 200, 255), 10)
+local MacroBtn = createCircleBtn("CapriMacroBtn", "MACRO", CapriDefaults.MacroBtnPos, Color3.fromRGB(255, 140, 60), 9)
 
 local ZoneDragButton = Instance.new("TextButton")
 ZoneDragButton.Name = "CapriZoneBtn"
@@ -1066,6 +1080,7 @@ local function applySavedButtonPositions(data)
     if type(data.JumpBtnPos) == "table" then JumpBtn.Position = UDim2.new(unpack(data.JumpBtnPos)) end
     if type(data.V4BtnPos) == "table" then V4Btn.Position = UDim2.new(unpack(data.V4BtnPos)) end
     if type(data.DashBtnPos) == "table" then DashBtn.Position = UDim2.new(unpack(data.DashBtnPos)) end
+    if type(data.MacroBtnPos) == "table" then MacroBtn.Position = UDim2.new(unpack(data.MacroBtnPos)) end
     if type(data.ZoneBtnPos) == "table" then ZoneDragButton.Position = UDim2.new(unpack(data.ZoneBtnPos)) end
 end
 
@@ -1079,6 +1094,7 @@ local function CollectCapriConfig()
     payload.JumpBtnPos = { JumpBtn.Position.X.Scale, JumpBtn.Position.X.Offset, JumpBtn.Position.Y.Scale, JumpBtn.Position.Y.Offset }
     payload.V4BtnPos = { V4Btn.Position.X.Scale, V4Btn.Position.X.Offset, V4Btn.Position.Y.Scale, V4Btn.Position.Y.Offset }
     payload.DashBtnPos = { DashBtn.Position.X.Scale, DashBtn.Position.X.Offset, DashBtn.Position.Y.Scale, DashBtn.Position.Y.Offset }
+    payload.MacroBtnPos = { MacroBtn.Position.X.Scale, MacroBtn.Position.X.Offset, MacroBtn.Position.Y.Scale, MacroBtn.Position.Y.Offset }
     payload.ZoneBtnPos = { ZoneDragButton.Position.X.Scale, ZoneDragButton.Position.X.Offset, ZoneDragButton.Position.Y.Scale, ZoneDragButton.Position.Y.Offset }
     return payload
 end
@@ -1142,6 +1158,7 @@ local function refreshFloatingVisibility()
     JumpBtn.Visible = _G.Jump_Active
     V4Btn.Visible = _G.V4_Active
     DashBtn.Visible = _G.SuperDash_Active
+    MacroBtn.Visible = _G.MacroButton_Active == true
     ZoneDragButton.Visible = _G.ShowZone and not is360Mode()
 end
 refreshFloatingVisibility()
@@ -1230,28 +1247,386 @@ UserInputService.InputChanged:Connect(function(input)
     end
 end)
 
-local function makeDraggable(gui)
-    local dragging, dragStart, startPos = false, nil, nil
+local function makeDraggable(gui, onClickNoDrag)
+    local dragging, dragInput, dragStart, startPos, moved = false, nil, nil, nil, false
     gui.InputBegan:Connect(function(i)
         if not _G.LockButtons and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then
             dragging = true
+            moved = false
             dragStart = i.Position
             startPos = gui.Position
+            i.Changed:Connect(function()
+                if i.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
         end
     end)
     gui.InputChanged:Connect(function(i)
-        if not _G.LockButtons and dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+        if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
+            dragInput = i
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(i)
+        if not _G.LockButtons and i == dragInput and dragging then
             local delta = i.Position - dragStart
+            if delta.Magnitude > 6 then
+                moved = true
+            end
             gui.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
         end
     end)
     gui.InputEnded:Connect(function(i)
         if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
             dragging = false
+            if type(onClickNoDrag) == "function" and not moved then
+                onClickNoDrag()
+            end
         end
     end)
 end
 for _, b in ipairs({ CamBtn, AimBtn, JumpBtn, V4Btn, DashBtn }) do makeDraggable(b) end
+
+-- ==========================================
+-- HỆ THỐNG MACRO (CHẠY TUẦN TỰ TỪNG SKILL KEY)
+-- ==========================================
+local MacroStore = {
+    SavedMacros = {
+        ["MacDinh"] = {
+            {
+                Weapon = "Melee",
+                Key = "Z",
+                Hold = 0.1,
+                AimCamera = true,
+                JumpCount = 1,
+                Delay = 0.25,
+                Enabled = true,
+            },
+            {
+                Weapon = "Sword",
+                Key = "Z",
+                Hold = 0.1,
+                AimCamera = true,
+                JumpCount = 0,
+                Delay = 0.25,
+                Enabled = true,
+            },
+        },
+    },
+    SelectedMacro = "MacDinh",
+    DraftSteps = {},
+    Builder = {
+        Weapon = "Melee",
+        Key = "Z",
+        Hold = 0.1,
+        AimCamera = false,
+        JumpCount = 0,
+        Delay = 0.25,
+        MacroName = "Macro_Moi",
+    },
+    IsRunning = false,
+    RunToken = 0,
+}
+
+local MacroWeaponTipMap = {
+    Melee = "Melee",
+    Sword = "Sword",
+    Fruit = "Blox Fruit",
+    Gun = "Gun",
+}
+
+local MacroWeaponKeysMap = {
+    Melee = { "Z", "X", "C" },
+    Sword = { "Z", "X" },
+    Fruit = { "Z", "X", "C", "V", "F" },
+    Gun = { "Z", "X" },
+}
+
+local function SaveMacrosToDisk()
+    if typeof(writefile) ~= "function" then return false end
+    pcall(function()
+        writefile(MACRO_FILE, HttpService:JSONEncode({
+            SavedMacros = MacroStore.SavedMacros,
+            SelectedMacro = MacroStore.SelectedMacro,
+        }))
+    end)
+    return true
+end
+
+local function LoadMacrosFromDisk()
+    if typeof(isfile) ~= "function" or typeof(readfile) ~= "function" then return end
+    if not isfile(MACRO_FILE) then return end
+    local ok, raw = pcall(readfile, MACRO_FILE)
+    if not ok or type(raw) ~= "string" then return end
+    local ok2, decoded = pcall(HttpService.JSONDecode, HttpService, raw)
+    if ok2 and type(decoded) == "table" then
+        if type(decoded.SavedMacros) == "table" and next(decoded.SavedMacros) then
+            MacroStore.SavedMacros = decoded.SavedMacros
+        end
+        if type(decoded.SelectedMacro) == "string" and MacroStore.SavedMacros[decoded.SelectedMacro] then
+            MacroStore.SelectedMacro = decoded.SelectedMacro
+        end
+    end
+end
+
+LoadMacrosFromDisk()
+
+local function RefreshMacroButtonAppearance()
+    if not MacroBtn then return end
+    MacroBtn.Text = MacroStore.IsRunning and "STOP" or "MACRO"
+    MacroBtn.BackgroundColor3 = MacroStore.IsRunning
+        and Color3.fromRGB(210, 50, 50)
+        or Color3.fromRGB(40, 40, 40)
+    MacroBtn.BackgroundTransparency = MacroStore.IsRunning and 0.2 or 0.5
+end
+
+local function StopCapriMacro()
+    MacroStore.RunToken += 1
+    MacroStore.IsRunning = false
+    RefreshMacroButtonAppearance()
+end
+
+local function MacroGetHRP()
+    local c = LocalPlayer.Character
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
+
+local function MacroGetHum()
+    local c = LocalPlayer.Character
+    return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+local function MacroFindWeapon(weaponLabel)
+    local tip = MacroWeaponTipMap[weaponLabel] or weaponLabel
+    local function scan(container)
+        if not container then return nil end
+        for _, item in ipairs(container:GetChildren()) do
+            if item:IsA("Tool") and item.ToolTip == tip then
+                return item
+            end
+        end
+        return nil
+    end
+    return scan(LocalPlayer.Character) or scan(LocalPlayer:FindFirstChild("Backpack"))
+end
+
+local function MacroEquipAndWait(weaponLabel)
+    local hum = MacroGetHum()
+    if not hum or hum.Sit then return nil end
+    local tool = MacroFindWeapon(weaponLabel)
+    if not tool then return nil end
+    local char = LocalPlayer.Character
+    if tool.Parent ~= char then
+        pcall(function() hum:EquipTool(tool) end)
+        local deadline = tick() + 1.0
+        while tick() < deadline do
+            char = LocalPlayer.Character
+            if char and char:FindFirstChildOfClass("Tool") == tool then
+                break
+            end
+            task.wait(0.03)
+        end
+        task.wait(0.18)
+    else
+        task.wait(0.05)
+    end
+    char = LocalPlayer.Character
+    if char and char:FindFirstChildOfClass("Tool") == tool then
+        return tool
+    end
+    return nil
+end
+
+local function MacroFindClosestTargetPos()
+    local myHRP = MacroGetHRP()
+    if not myHRP then return nil end
+    local bestPos, bestDist = nil, math.huge
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character then
+            if getgenv().CapriIsValidPlayerTarget and not getgenv().CapriIsValidPlayerTarget(plr) then
+                continue
+            end
+            local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
+            local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+            if hrp and hum and hum.Health > 0 then
+                local dist = (hrp.Position - myHRP.Position).Magnitude
+                if dist < bestDist then
+                    bestDist = dist
+                    bestPos = hrp.Position
+                end
+            end
+        end
+    end
+
+    if not bestPos then
+        local enemies = Workspace:FindFirstChild("Enemies")
+        if enemies then
+            for _, mob in ipairs(enemies:GetChildren()) do
+                local hrp = mob:FindFirstChild("HumanoidRootPart")
+                local hum = mob:FindFirstChildOfClass("Humanoid")
+                if hrp and hum and hum.Health > 0 then
+                    local dist = (hrp.Position - myHRP.Position).Magnitude
+                    if dist < bestDist then
+                        bestDist = dist
+                        bestPos = hrp.Position
+                    end
+                end
+            end
+        end
+    end
+
+    return bestPos
+end
+
+local function MacroAimCamera(duration)
+    local cam = Workspace.CurrentCamera
+    local myHRP = MacroGetHRP()
+    if not cam or not myHRP then return end
+    local targetPos = MacroFindClosestTargetPos()
+    if not targetPos then return end
+
+    local endTime = tick() + math.max(duration or 0.15, 0.08)
+    while tick() < endTime do
+        local curHRP = MacroGetHRP()
+        local curCam = Workspace.CurrentCamera
+        local livePos = MacroFindClosestTargetPos() or targetPos
+        if curHRP and curCam and livePos then
+            curCam.CFrame = CFrame.lookAt(curCam.CFrame.Position, livePos)
+        end
+        RunService.RenderStepped:Wait()
+    end
+end
+
+local function MacroPerformJumps(count)
+    local jumps = math.max(math.floor(tonumber(count) or 0), 0)
+    for _ = 1, jumps do
+        local hum = MacroGetHum()
+        if not hum or hum.Health <= 0 then break end
+        pcall(function()
+            hum.Jump = true
+            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+        end)
+        task.wait(0.14)
+    end
+end
+
+local function MacroGetSkillBtnUI(tool, key)
+    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    local main = pg and pg:FindFirstChild("Main")
+    local skillsUI = main and main:FindFirstChild("Skills")
+    if not skillsUI then return nil end
+
+    local holder = tool and skillsUI:FindFirstChild(tool.Name)
+    if not holder and tool then
+        for _, child in ipairs(skillsUI:GetChildren()) do
+            if #child.Name >= 4 and (string.find(tool.Name, child.Name, 1, true) or string.find(child.Name, tool.Name, 1, true)) then
+                holder = child
+                break
+            end
+        end
+    end
+    if not holder then return nil end
+    local frame = holder:FindFirstChild(string.upper(tostring(key)))
+    if not frame then return nil end
+    if frame:IsA("GuiButton") then return frame end
+    return frame:FindFirstChildWhichIsA("GuiButton", true)
+end
+
+local function MacroFireGuiBtn(btn, isDown)
+    if not btn then return end
+    if typeof(firesignal) == "function" then
+        if isDown then
+            pcall(firesignal, btn.MouseButton1Down)
+            pcall(firesignal, btn.InputBegan)
+        else
+            pcall(firesignal, btn.MouseButton1Up)
+            pcall(firesignal, btn.MouseButton1Click)
+            pcall(firesignal, btn.Activated)
+        end
+    end
+end
+
+local function MacroHoldKey(tool, key, holdTime)
+    local keyStr = string.upper(tostring(key or "Z"))
+    local code = Enum.KeyCode[keyStr]
+    if not code then return false end
+    local hold = math.clamp(tonumber(holdTime) or 0.1, 0.08, 3)
+    local uiBtn = MacroGetSkillBtnUI(tool, keyStr)
+
+    if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
+    VirtualInputManager:SendKeyEvent(true, code, false, game)
+    MacroFireGuiBtn(uiBtn, true)
+    task.wait(hold)
+    VirtualInputManager:SendKeyEvent(false, code, false, game)
+    MacroFireGuiBtn(uiBtn, false)
+    task.wait(0.08)
+    return true
+end
+
+local function ExecuteMacroStepSequential(step)
+    if not step or step.Enabled == false then return end
+    local tool = MacroEquipAndWait(step.Weapon)
+    if not tool then return end
+
+    if tonumber(step.JumpCount) and tonumber(step.JumpCount) > 0 then
+        MacroPerformJumps(step.JumpCount)
+    end
+
+    if step.AimCamera then
+        task.spawn(function()
+            MacroAimCamera((tonumber(step.Hold) or 0.1) + 0.15)
+        end)
+    end
+
+    MacroHoldKey(tool, step.Key, step.Hold)
+
+    local delaySec = math.max(tonumber(step.Delay) or 0, 0)
+    if delaySec > 0 then
+        task.wait(delaySec)
+    end
+end
+
+local function ToggleCapriMacro()
+    if MacroStore.IsRunning then
+        StopCapriMacro()
+        pcall(function()
+            WindUI:Notify({ Title = "Capri Macro", Content = "Đã dừng Macro", Duration = 2 })
+        end)
+        return
+    end
+
+    local steps = MacroStore.SavedMacros[MacroStore.SelectedMacro]
+    if type(steps) ~= "table" or #steps == 0 then
+        pcall(function()
+            WindUI:Notify({ Title = "Capri Macro", Content = "Macro chưa có Skill Key nào để chạy!", Duration = 2.5 })
+        end)
+        return
+    end
+
+    MacroStore.RunToken += 1
+    local token = MacroStore.RunToken
+    MacroStore.IsRunning = true
+    RefreshMacroButtonAppearance()
+
+    task.spawn(function()
+        for _, step in ipairs(steps) do
+            if not MacroStore.IsRunning or MacroStore.RunToken ~= token then
+                break
+            end
+            ExecuteMacroStepSequential(step)
+            if not MacroStore.IsRunning or MacroStore.RunToken ~= token then
+                break
+            end
+        end
+        if MacroStore.RunToken == token then
+            MacroStore.IsRunning = false
+            RefreshMacroButtonAppearance()
+        end
+    end)
+end
+
+makeDraggable(MacroBtn, ToggleCapriMacro)
 
 -- Khởi tạo Window WindUI độc lập
 local themes = WindUI:GetThemes()
@@ -1332,6 +1707,7 @@ local tabTitleKeys = {
     Main = "TabMain",
     PvP = "TabPvP",
     Player = "TabPlayer",
+    Macro = "TabMacro",
     Super = "TabSuper",
     Shop = "TabShop",
     ESP = "TabESP",
@@ -1348,6 +1724,7 @@ local Tabs = {
     Main = Window:Tab({ Title = tr("TabMain") }),
     PvP = Window:Tab({ Title = tr("TabPvP") }),
     Player = Window:Tab({ Title = tr("TabPlayer") }),
+    Macro = Window:Tab({ Title = tr("TabMacro") }),
     Super = Window:Tab({ Title = tr("TabSuper") }),
     Shop = Window:Tab({ Title = tr("TabShop") }),
     ESP = Window:Tab({ Title = tr("TabESP") }),
@@ -1370,10 +1747,12 @@ local function setTabTitle(tabKey, newTitle)
     end)
 end
 
--- Gắn âm thanh và banner chữ chạy khi bấm vào từng tab (Home / Siêu Bá Khí / Các tab khác)
+-- Gắn âm thanh và banner chữ chạy khi bấm vào từng tab (Home / Marco / Siêu Bá Khí / Các tab khác)
 local function OnTabSelected(tabKey)
     if tabKey == "Home" then
         PlayCapriSound(CapriSounds.HomeTab, 1, 0.15, "SoundCaptionHome", 3.5)
+    elseif tabKey == "Macro" then
+        PlayCapriSound(CapriSounds.MacroTab, 1, 0.15)
     elseif tabKey == "Super" then
         PlayCapriSound(CapriSounds.SuperTab, 1, 0.15, "SoundCaptionSuper", 3.5)
     else
@@ -1424,6 +1803,8 @@ task.spawn(function()
         local matchedKey = nil
         if norm == "home" then
             matchedKey = "Home"
+        elseif norm == "marco" or norm == "macro" then
+            matchedKey = "Macro"
         elseif norm:find("siêu bá khí", 1, true) or norm:find("super haki", 1, true) then
             matchedKey = "Super"
         else
@@ -1868,6 +2249,12 @@ do
         if gp then return end
         if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
             markCombatActivity()
+        end
+        if inp.UserInputType == Enum.UserInputType.Keyboard then
+            local mk = tostring(_G.MacroHotkey or ""):upper()
+            if mk ~= "" and Enum.KeyCode[mk] and inp.KeyCode == Enum.KeyCode[mk] then
+                ToggleCapriMacro()
+            end
         end
     end)
     getgenv().CapriMarkCombat = markCombatActivity
@@ -2516,6 +2903,349 @@ do
 end
 
 -- ==========================================
+-- TAB MARCO (1 THANH DỒN SKILL KEY & XÓA TỪNG CÁI)
+-- ==========================================
+do
+    Tabs.Macro:Section({ Title = "Quản lý Macro" })
+
+    local function GetSavedMacroNames()
+        local names = {}
+        for name in pairs(MacroStore.SavedMacros) do
+            table.insert(names, name)
+        end
+        table.sort(names)
+        if #names == 0 then
+            table.insert(names, "MacDinh")
+        end
+        return names
+    end
+
+    local SelectedIndexToRemove = 1
+    local SkillListParagraph = nil
+    local RemoveSkillDropdown = nil
+
+    local function FormatSkillBarSummary()
+        if #MacroStore.DraftSteps == 0 then
+            return "Chưa có Skill Key nào trong thanh. Hãy cấu hình ở dưới và bấm [Tạo Skill Key]."
+        end
+        local lines = {}
+        for i, s in ipairs(MacroStore.DraftSteps) do
+            local status = (s.Enabled == false) and "OFF" or "ON"
+            local aimTxt = s.AimCamera and "Aim:ON" or "Aim:OFF"
+            table.insert(lines, string.format(
+                "#%d | %s \"%s\" | Hold %.1fs | %s | Nhảy %d | Trễ %.2fs [%s]",
+                i,
+                tostring(s.Weapon),
+                tostring(s.Key),
+                tonumber(s.Hold) or 0.1,
+                aimTxt,
+                tonumber(s.JumpCount) or 0,
+                tonumber(s.Delay) or 0,
+                status
+            ))
+        end
+        return table.concat(lines, "\n")
+    end
+
+    local function GetSkillChoicesForRemove()
+        if #MacroStore.DraftSteps == 0 then
+            return { "Trống" }
+        end
+        local items = {}
+        for i, s in ipairs(MacroStore.DraftSteps) do
+            table.insert(items, string.format("#%d - %s \"%s\"", i, tostring(s.Weapon), tostring(s.Key)))
+        end
+        return items
+    end
+
+    local function RefreshSkillBarUI()
+        if SkillListParagraph and type(SkillListParagraph.SetDesc) == "function" then
+            pcall(function()
+                SkillListParagraph:SetDesc(FormatSkillBarSummary())
+            end)
+        elseif SkillListParagraph and type(SkillListParagraph.Set) == "function" then
+            pcall(function()
+                SkillListParagraph:Set({
+                    Title = "Danh sách Skill Key (" .. tostring(#MacroStore.DraftSteps) .. ")",
+                    Desc = FormatSkillBarSummary(),
+                })
+            end)
+        end
+
+        if #MacroStore.DraftSteps > 0 then
+            SelectedIndexToRemove = math.clamp(SelectedIndexToRemove, 1, #MacroStore.DraftSteps)
+        else
+            SelectedIndexToRemove = 1
+        end
+
+        local choices = GetSkillChoicesForRemove()
+        local chosenLabel = choices[SelectedIndexToRemove] or choices[1]
+        if RemoveSkillDropdown then
+            if type(RemoveSkillDropdown.Refresh) == "function" then
+                pcall(function()
+                    RemoveSkillDropdown:Refresh(choices, true)
+                    if type(RemoveSkillDropdown.Select) == "function" then
+                        RemoveSkillDropdown:Select(chosenLabel)
+                    end
+                end)
+            elseif type(RemoveSkillDropdown.Set) == "function" then
+                pcall(function()
+                    RemoveSkillDropdown:Set(chosenLabel)
+                end)
+            end
+        end
+    end
+
+    if type(MacroStore.SavedMacros[MacroStore.SelectedMacro]) == "table" then
+        for _, s in ipairs(MacroStore.SavedMacros[MacroStore.SelectedMacro]) do
+            table.insert(MacroStore.DraftSteps, {
+                Weapon = s.Weapon,
+                Key = s.Key,
+                Hold = s.Hold,
+                AimCamera = s.AimCamera,
+                JumpCount = s.JumpCount,
+                Delay = s.Delay,
+                Enabled = s.Enabled ~= false,
+            })
+        end
+    end
+
+    local SelectMacroDropdown = Tabs.Macro:Dropdown({
+        Title = "Chọn Macro",
+        Desc = "Chọn Macro đã lưu sẽ chạy khi bấm nút Macro hoặc phím tắt",
+        Values = GetSavedMacroNames(),
+        Multi = false,
+        Value = MacroStore.SelectedMacro,
+        Callback = function(val)
+            if type(val) == "string" and val ~= "" then
+                MacroStore.SelectedMacro = val
+                MacroStore.DraftSteps = {}
+                if type(MacroStore.SavedMacros[val]) == "table" then
+                    for _, s in ipairs(MacroStore.SavedMacros[val]) do
+                        table.insert(MacroStore.DraftSteps, {
+                            Weapon = s.Weapon,
+                            Key = s.Key,
+                            Hold = s.Hold,
+                            AimCamera = s.AimCamera,
+                            JumpCount = s.JumpCount,
+                            Delay = s.Delay,
+                            Enabled = s.Enabled ~= false,
+                        })
+                    end
+                end
+                SelectedIndexToRemove = 1
+                RefreshSkillBarUI()
+                SaveMacrosToDisk()
+            end
+        end,
+    })
+
+    Tabs.Macro:Input({
+        Title = "Tên Macro để lưu",
+        Desc = "Nhập tên Macro mới hoặc tên Macro hiện có để ghi đè",
+        Value = MacroStore.Builder.MacroName,
+        Placeholder = "Ví dụ: Combo_Godhuman",
+        Callback = function(text)
+            if type(text) == "string" and text:gsub("%s+", "") ~= "" then
+                MacroStore.Builder.MacroName = text:gsub("^%s+", ""):gsub("%s+$", "")
+            end
+        end,
+    })
+
+    Tabs.Macro:Button({
+        Title = "Lưu Macro",
+        Desc = "Lưu danh sách Skill Key hiện tại vào Macro",
+        Callback = function()
+            local name = MacroStore.Builder.MacroName
+            if not name or name == "" then
+                name = "MacDinh"
+            end
+
+            if #MacroStore.DraftSteps == 0 then
+                notifyCapri("Capri Macro", "Chưa có Skill Key nào trong danh sách để lưu!", 2.5)
+                return
+            end
+
+            local copyList = {}
+            for _, step in ipairs(MacroStore.DraftSteps) do
+                table.insert(copyList, {
+                    Weapon = step.Weapon,
+                    Key = step.Key,
+                    Hold = step.Hold,
+                    AimCamera = step.AimCamera,
+                    JumpCount = step.JumpCount,
+                    Delay = step.Delay,
+                    Enabled = step.Enabled ~= false,
+                })
+            end
+
+            MacroStore.SavedMacros[name] = copyList
+            MacroStore.SelectedMacro = name
+            SaveMacrosToDisk()
+
+            if SelectMacroDropdown and type(SelectMacroDropdown.Refresh) == "function" then
+                pcall(function()
+                    SelectMacroDropdown:Refresh(GetSavedMacroNames(), true)
+                    if type(SelectMacroDropdown.Select) == "function" then
+                        SelectMacroDropdown:Select(name)
+                    end
+                end)
+            end
+
+            notifyCapri("Capri Macro", "Đã lưu Macro '" .. name .. "' (" .. tostring(#copyList) .. " chiêu)", 2.5)
+        end,
+    })
+
+    Tabs.Macro:Section({ Title = "Thanh Skill Key (Xóa từng chiêu)" })
+
+    SkillListParagraph = Tabs.Macro:Paragraph({
+        Title = "Danh sách Skill Key",
+        Desc = FormatSkillBarSummary(),
+    })
+
+    RemoveSkillDropdown = Tabs.Macro:Dropdown({
+        Title = "Chọn Skill Key cần xóa",
+        Desc = "Chọn đúng từng Skill Key muốn gỡ khỏi thanh",
+        Values = GetSkillChoicesForRemove(),
+        Multi = false,
+        Value = GetSkillChoicesForRemove()[1],
+        Callback = function(val)
+            if type(val) == "string" then
+                local idxStr = val:match("^#(%d+)")
+                local idx = tonumber(idxStr)
+                if idx and MacroStore.DraftSteps[idx] then
+                    SelectedIndexToRemove = idx
+                end
+            end
+        end,
+    })
+
+    Tabs.Macro:Button({
+        Title = "Xóa Skill Key đã chọn",
+        Desc = "Chỉ xóa đúng Skill Key đang chọn, giữ nguyên các Skill Key khác",
+        Callback = function()
+            if #MacroStore.DraftSteps == 0 then
+                notifyCapri("Capri Macro", "Không có Skill Key nào để xóa!", 2)
+                return
+            end
+
+            local idx = math.clamp(SelectedIndexToRemove, 1, #MacroStore.DraftSteps)
+            local removed = table.remove(MacroStore.DraftSteps, idx)
+            RefreshSkillBarUI()
+
+            if removed then
+                notifyCapri("Capri Macro", string.format("Đã xóa #%d (%s \"%s\")", idx, tostring(removed.Weapon), tostring(removed.Key)), 2)
+            end
+        end,
+    })
+
+    Tabs.Macro:Section({ Title = "Tạo Skill Key" })
+
+    Tabs.Macro:Dropdown({
+        Title = "Chọn vũ khí",
+        Desc = "Chọn Melee, Fruit, Sword hoặc Gun",
+        Values = { "Melee", "Fruit", "Sword", "Gun" },
+        Multi = false,
+        Value = MacroStore.Builder.Weapon,
+        Callback = function(val)
+            if type(val) == "string" then
+                MacroStore.Builder.Weapon = val
+                local validKeys = MacroWeaponKeysMap[val] or { "Z", "X", "C" }
+                if not table.find(validKeys, MacroStore.Builder.Key) then
+                    MacroStore.Builder.Key = validKeys[1]
+                end
+            end
+        end,
+    })
+
+    Tabs.Macro:Dropdown({
+        Title = "Chọn phím Skill Key",
+        Desc = "Phím kỹ năng của vũ khí đã chọn",
+        Values = { "Z", "X", "C", "V", "F" },
+        Multi = false,
+        Value = MacroStore.Builder.Key,
+        Callback = function(val)
+            if type(val) == "string" then
+                MacroStore.Builder.Key = val
+            end
+        end,
+    })
+
+    Tabs.Macro:Slider({
+        Title = "Thời gian hold (giây)",
+        Desc = "Thời gian giữ phím khi dùng skill key",
+        Value = { Min = 0.1, Max = 1.5, Default = MacroStore.Builder.Hold },
+        Step = 0.1,
+        IsTextbox = true,
+        Callback = function(val)
+            MacroStore.Builder.Hold = math.clamp(math.floor((tonumber(val) or 0.1) * 10 + 0.5) / 10, 0.1, 1.5)
+        end,
+    })
+
+    Tabs.Macro:Toggle({
+        Title = "Aim camera",
+        Desc = "Khi bật lên, dùng đến chiêu đó sẽ tự aim camera vào mục tiêu",
+        Value = MacroStore.Builder.AimCamera,
+        Callback = function(state)
+            MacroStore.Builder.AimCamera = state == true
+        end,
+    })
+
+    Tabs.Macro:Slider({
+        Title = "Số lần nhảy",
+        Desc = "Số lần tự nhảy lên khi sử dụng skill đó",
+        Value = { Min = 0, Max = 10, Default = MacroStore.Builder.JumpCount },
+        Step = 1,
+        IsTextbox = true,
+        Callback = function(val)
+            MacroStore.Builder.JumpCount = math.clamp(math.floor(tonumber(val) or 0), 0, 10)
+        end,
+    })
+
+    Tabs.Macro:Slider({
+        Title = "Độ trễ dùng chiêu (giây)",
+        Desc = "Thời gian chờ sau khi dùng xong skill này trước khi đổi sang skill kế tiếp",
+        Value = { Min = 0, Max = 3, Default = MacroStore.Builder.Delay },
+        Step = 0.05,
+        IsTextbox = true,
+        Callback = function(val)
+            MacroStore.Builder.Delay = math.clamp(math.floor((tonumber(val) or 0) * 100 + 0.5) / 100, 0, 3)
+        end,
+    })
+
+    Tabs.Macro:Button({
+        Title = "Tạo Skill Key",
+        Desc = "Dồn Skill Key vào thanh danh sách hiện tại (chạy tuần tự từng chiêu)",
+        Callback = function()
+            local step = {
+                Weapon = MacroStore.Builder.Weapon,
+                Key = MacroStore.Builder.Key,
+                Hold = MacroStore.Builder.Hold,
+                AimCamera = MacroStore.Builder.AimCamera,
+                JumpCount = MacroStore.Builder.JumpCount,
+                Delay = MacroStore.Builder.Delay,
+                Enabled = true,
+            }
+            table.insert(MacroStore.DraftSteps, step)
+            SelectedIndexToRemove = #MacroStore.DraftSteps
+            RefreshSkillBarUI()
+
+            notifyCapri("Capri Macro", string.format(
+                "Đã thêm #%d: %s \"%s\" (Hold %.1fs, Nhảy %d, Trễ %.2fs)",
+                #MacroStore.DraftSteps,
+                step.Weapon,
+                step.Key,
+                step.Hold,
+                step.JumpCount,
+                step.Delay
+            ), 2.5)
+        end,
+    })
+
+    RefreshSkillBarUI()
+end
+
+-- ==========================================
 -- SIÊU BÁ KHÍ & NÚT TAB
 -- ==========================================
 uiControls.KA = Tabs.Super:Toggle({ Title = tr("KA"), Value = _G.KA, Callback = Bind("KA") })
@@ -2659,6 +3389,30 @@ uiControls.Aim_Active = Tabs.Utility:Toggle({
     end),
 })
 registerTranslatable({ ctrl = uiControls.Aim_Active, titleKey = "AimActive" })
+
+uiControls.MacroButton_Active = Tabs.Utility:Toggle({
+    Title = tr("MacroButtonActive"),
+    Value = _G.MacroButton_Active == true,
+    Callback = Bind("MacroButton_Active", function(v)
+        local show = (v == true)
+        MacroBtn.Visible = show
+        if not show then
+            StopCapriMacro()
+        end
+    end),
+})
+registerTranslatable({ ctrl = uiControls.MacroButton_Active, titleKey = "MacroButtonActive" })
+
+local macroHotkeyCtrl = Tabs.Utility:Keybind({
+    Title = tr("MacroHotkeyTitle"),
+    Desc = tr("MacroHotkeyDesc"),
+    Value = _G.MacroHotkey or "V",
+    Callback = function(v)
+        _G.MacroHotkey = tostring(v or "V"):upper()
+        SaveCapriConfig()
+    end,
+})
+registerTranslatable({ ctrl = macroHotkeyCtrl, titleKey = "MacroHotkeyTitle", descKey = "MacroHotkeyDesc" })
 
 local saveUtilityBtn = Tabs.Utility:Button({
     Title = tr("SaveSettingsBtn"),
