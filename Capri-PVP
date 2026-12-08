@@ -185,6 +185,7 @@ local CapriI18n = {
         -- Siêu Bá Khí
         KA = "Kill Aura",
         SuperHB = "Hitbox xe tải",
+        BuddyAim = "Buddy aim",
         SilentAimNPC = "Aim ẩn NPC / Quái",
         FastAttackCommF = "Đánh nhanh (CommF)",
         BoatNoclip = "Xuyên tường thuyền (Boat Noclip)",
@@ -399,6 +400,7 @@ local CapriI18n = {
         -- Super Haki
         KA = "Kill Aura",
         SuperHB = "Truck Hitbox",
+        BuddyAim = "Buddy aim",
         SilentAimNPC = "Silent aim NPC / Mobs",
         FastAttackCommF = "Fast attack (CommF)",
         BoatNoclip = "Boat Noclip",
@@ -617,6 +619,7 @@ local CapriDefaults = {
     -- Siêu Bá Khí
     KA = false,
     SuperHB = false,
+    BuddyAim = false,
     SilentAim_NPC = false,
     FastAttack = false,
     BoatNoclip = false,
@@ -1293,7 +1296,7 @@ end
 for _, b in ipairs({ CamBtn, AimBtn, JumpBtn, V4Btn, DashBtn }) do makeDraggable(b) end
 
 -- ==========================================
--- HỆ THỐNG MACRO (CHẠY HẾT CHUỖI COMBO, CHỈ DỪNG KHI BẤM STOP THÊM LẦN NỮA)
+-- HỆ THỐNG MACRO (CHẠY TUẦN TỰ TỪNG SKILL KEY)
 -- ==========================================
 local MacroStore = {
     SavedMacros = {
@@ -1304,6 +1307,7 @@ local MacroStore = {
                 Hold = 0.1,
                 AimCamera = true,
                 JumpCount = 1,
+                Delay = 0.25,
                 Enabled = true,
             },
             {
@@ -1312,6 +1316,7 @@ local MacroStore = {
                 Hold = 0.1,
                 AimCamera = true,
                 JumpCount = 0,
+                Delay = 0.25,
                 Enabled = true,
             },
         },
@@ -1324,10 +1329,10 @@ local MacroStore = {
         Hold = 0.1,
         AimCamera = false,
         JumpCount = 0,
+        Delay = 0.25,
         MacroName = "Macro_Moi",
     },
     IsRunning = false,
-    ManualStopRequested = false,
     RunToken = 0,
 }
 
@@ -1383,14 +1388,9 @@ local function RefreshMacroButtonAppearance()
     MacroBtn.BackgroundTransparency = MacroStore.IsRunning and 0.2 or 0.5
 end
 
-local function RequestStopCapriMacro()
-    if not MacroStore.IsRunning then return end
-    MacroStore.ManualStopRequested = true
-end
-
-local function ResetMacroRuntimeState()
+local function StopCapriMacro()
+    MacroStore.RunToken += 1
     MacroStore.IsRunning = false
-    MacroStore.ManualStopRequested = false
     RefreshMacroButtonAppearance()
 end
 
@@ -1420,27 +1420,29 @@ end
 
 local function MacroEquipAndWait(weaponLabel)
     local hum = MacroGetHum()
-    if not hum then return nil end
+    if not hum or hum.Sit then return nil end
     local tool = MacroFindWeapon(weaponLabel)
     if not tool then return nil end
     local char = LocalPlayer.Character
     if tool.Parent ~= char then
         pcall(function() hum:EquipTool(tool) end)
-        local deadline = tick() + 0.55
+        local deadline = tick() + 1.0
         while tick() < deadline do
             char = LocalPlayer.Character
             if char and char:FindFirstChildOfClass("Tool") == tool then
                 break
             end
-            RunService.Heartbeat:Wait()
+            task.wait(0.03)
         end
+        task.wait(0.18)
+    else
         task.wait(0.05)
     end
     char = LocalPlayer.Character
     if char and char:FindFirstChildOfClass("Tool") == tool then
         return tool
     end
-    return tool
+    return nil
 end
 
 local function MacroFindClosestTargetPos()
@@ -1492,7 +1494,7 @@ local function MacroAimCamera(duration)
     local targetPos = MacroFindClosestTargetPos()
     if not targetPos then return end
 
-    local endTime = tick() + math.max(duration or 0.1, 0.05)
+    local endTime = tick() + math.max(duration or 0.15, 0.08)
     while tick() < endTime do
         local curHRP = MacroGetHRP()
         local curCam = Workspace.CurrentCamera
@@ -1513,15 +1515,15 @@ local function MacroPerformJumps(count)
             hum.Jump = true
             hum:ChangeState(Enum.HumanoidStateType.Jumping)
         end)
-        task.wait(0.08)
+        task.wait(0.14)
     end
 end
 
-local function MacroGetSkillSlot(tool, key)
+local function MacroGetSkillBtnUI(tool, key)
     local pg = LocalPlayer:FindFirstChild("PlayerGui")
     local main = pg and pg:FindFirstChild("Main")
     local skillsUI = main and main:FindFirstChild("Skills")
-    if not skillsUI then return nil, nil end
+    if not skillsUI then return nil end
 
     local holder = tool and skillsUI:FindFirstChild(tool.Name)
     if not holder and tool then
@@ -1532,11 +1534,11 @@ local function MacroGetSkillSlot(tool, key)
             end
         end
     end
-    if not holder then return nil, nil end
+    if not holder then return nil end
     local frame = holder:FindFirstChild(string.upper(tostring(key)))
-    if not frame then return nil, nil end
-    if frame:IsA("GuiButton") then return frame, frame end
-    return frame, frame:FindFirstChildWhichIsA("GuiButton", true)
+    if not frame then return nil end
+    if frame:IsA("GuiButton") then return frame end
+    return frame:FindFirstChildWhichIsA("GuiButton", true)
 end
 
 local function MacroFireGuiBtn(btn, isDown)
@@ -1553,139 +1555,44 @@ local function MacroFireGuiBtn(btn, isDown)
     end
 end
 
-local function captureCooldownSnapshot(slotFrame)
-    local snap = {
-        bars = {},
-        texts = {},
-    }
-    if not slotFrame then return snap end
-    for _, d in ipairs(slotFrame:GetDescendants()) do
-        if d:IsA("GuiObject") then
-            local n = string.lower(d.Name)
-            if n:find("cooldown", 1, true) or n:find("cd", 1, true) or n:find("bar", 1, true) or n:find("progress", 1, true) or n:find("fill", 1, true) then
-                snap.bars[d] = {
-                    vis = d.Visible,
-                    trans = d.BackgroundTransparency,
-                    sx = d.Size.X.Scale,
-                    ox = d.Size.X.Offset,
-                    sy = d.Size.Y.Scale,
-                    oy = d.Size.Y.Offset,
-                    col = d.BackgroundColor3,
-                }
-            end
-        end
-        if d:IsA("TextLabel") or d:IsA("TextButton") then
-            local n = string.lower(d.Name)
-            if n:find("cooldown", 1, true) or n:find("cd", 1, true) or n:find("time", 1, true) or tonumber(d.Text) then
-                snap.texts[d] = { vis = d.Visible, txt = tostring(d.Text or "") }
-            end
-        end
-    end
-    return snap
-end
-
-local function hasCooldownStarted(slotFrame, snap)
-    if not slotFrame or not snap then return false end
-    for obj, prev in pairs(snap.bars) do
-        if obj and obj.Parent then
-            local n = string.lower(obj.Name)
-            local isCooldownName = n:find("cooldown", 1, true) or n:find("cd", 1, true) or n:find("timer", 1, true)
-            if isCooldownName then
-                if obj.Visible and (obj.Size.X.Scale > 0.02 or obj.Size.Y.Scale > 0.02 or obj.Size.X.Offset > 2 or obj.Size.Y.Offset > 2) then
-                    return true
-                end
-            else
-                if obj.Visible ~= prev.vis then
-                    return true
-                end
-                if math.abs(obj.Size.X.Scale - prev.sx) > 0.04 or math.abs(obj.Size.Y.Scale - prev.sy) > 0.04 then
-                    return true
-                end
-                if math.abs(obj.Size.X.Offset - prev.ox) > 3 or math.abs(obj.Size.Y.Offset - prev.oy) > 3 then
-                    return true
-                end
-                if math.abs(obj.BackgroundTransparency - prev.trans) > 0.15 then
-                    return true
-                end
-            end
-        end
-    end
-    for lbl, prev in pairs(snap.texts) do
-        if lbl and lbl.Parent then
-            local curTxt = tostring(lbl.Text or "")
-            if lbl.Visible and curTxt ~= "" and curTxt ~= prev.txt and (tonumber(curTxt) or curTxt:find("s", 1, true)) then
-                return true
-            end
-        end
-    end
-    return false
-end
-
-local function MacroTriggerSkillAndSwitchOnCooldown(tool, key, holdTime, token)
+local function MacroHoldKey(tool, key, holdTime)
     local keyStr = string.upper(tostring(key or "Z"))
     local code = Enum.KeyCode[keyStr]
     if not code then return false end
-
-    local hold = math.clamp(tonumber(holdTime) or 0.1, 0.05, 3)
-    local slotFrame, uiBtn = MacroGetSkillSlot(tool, keyStr)
-    local beforeSnap = captureCooldownSnapshot(slotFrame)
+    local hold = math.clamp(tonumber(holdTime) or 0.1, 0.08, 3)
+    local uiBtn = MacroGetSkillBtnUI(tool, keyStr)
 
     if getgenv().CapriMarkCombat then getgenv().CapriMarkCombat() end
-
-    pcall(function()
-        local rem = tool and tool:FindFirstChild("LeftClickRemote")
-        if rem then
-            local hrp = MacroGetHRP()
-            local targetPos = MacroFindClosestTargetPos()
-            local dir = (targetPos and hrp and (targetPos - hrp.Position).Magnitude > 0.01)
-                and (targetPos - hrp.Position).Unit
-                or (Camera.CFrame.LookVector)
-            rem:FireServer(Vector3.new(dir.X, dir.Y, dir.Z), 1, true)
-        end
-    end)
-
-    pcall(function() VirtualInputManager:SendKeyEvent(true, code, false, game) end)
+    VirtualInputManager:SendKeyEvent(true, code, false, game)
     MacroFireGuiBtn(uiBtn, true)
-
-    local startClock = os.clock()
-    local maxWaitClock = startClock + math.max(hold, 0.35)
-    local minPressClock = startClock + 0.04
-
-    while os.clock() < maxWaitClock do
-        if MacroStore.RunToken ~= token then
-            break
-        end
-        if os.clock() >= minPressClock and hasCooldownStarted(slotFrame, beforeSnap) then
-            break
-        end
-        RunService.Heartbeat:Wait()
-    end
-
-    pcall(function() VirtualInputManager:SendKeyEvent(false, code, false, game) end)
+    task.wait(hold)
+    VirtualInputManager:SendKeyEvent(false, code, false, game)
     MacroFireGuiBtn(uiBtn, false)
+    task.wait(0.08)
     return true
 end
 
-local function ExecuteMacroStepSequential(step, token)
+local function ExecuteMacroStepSequential(step)
     if not step or step.Enabled == false then return end
-    if MacroStore.RunToken ~= token then return end
-
     local tool = MacroEquipAndWait(step.Weapon)
     if not tool then return end
-    if MacroStore.RunToken ~= token then return end
 
     if tonumber(step.JumpCount) and tonumber(step.JumpCount) > 0 then
         MacroPerformJumps(step.JumpCount)
     end
-    if MacroStore.RunToken ~= token then return end
 
     if step.AimCamera then
         task.spawn(function()
-            MacroAimCamera((tonumber(step.Hold) or 0.1) + 0.1)
+            MacroAimCamera((tonumber(step.Hold) or 0.1) + 0.15)
         end)
     end
 
-    MacroTriggerSkillAndSwitchOnCooldown(tool, step.Key, step.Hold, token)
+    MacroHoldKey(tool, step.Key, step.Hold)
+
+    local delaySec = math.max(tonumber(step.Delay) or 0, 0)
+    if delaySec > 0 then
+        task.wait(delaySec)
+    end
 end
 
 local lastMacroToggleAt = 0
@@ -1696,11 +1603,10 @@ local function ToggleCapriMacro()
     end
     lastMacroToggleAt = now
 
-    -- Chỉ khi đang hiện STOP (đang chạy combo) và bấm thêm một lần nữa mới dừng combo
     if MacroStore.IsRunning then
-        RequestStopCapriMacro()
+        StopCapriMacro()
         pcall(function()
-            WindUI:Notify({ Title = "Capri Macro", Content = "Đã dừng combo Macro", Duration = 2 })
+            WindUI:Notify({ Title = "Capri Macro", Content = "Đã dừng Macro", Duration = 2 })
         end)
         return
     end
@@ -1716,21 +1622,21 @@ local function ToggleCapriMacro()
     MacroStore.RunToken += 1
     local token = MacroStore.RunToken
     MacroStore.IsRunning = true
-    MacroStore.ManualStopRequested = false
     RefreshMacroButtonAppearance()
 
     task.spawn(function()
         for _, step in ipairs(steps) do
-            if MacroStore.ManualStopRequested or MacroStore.RunToken ~= token then
+            if not MacroStore.IsRunning or MacroStore.RunToken ~= token then
                 break
             end
-            ExecuteMacroStepSequential(step, token)
-            if MacroStore.ManualStopRequested or MacroStore.RunToken ~= token then
+            ExecuteMacroStepSequential(step)
+            if not MacroStore.IsRunning or MacroStore.RunToken ~= token then
                 break
             end
         end
         if MacroStore.RunToken == token then
-            ResetMacroRuntimeState()
+            MacroStore.IsRunning = false
+            RefreshMacroButtonAppearance()
         end
     end)
 end
@@ -3019,7 +2925,7 @@ do
 end
 
 -- ==========================================
--- TAB MARCO (CHẠY HẾT CHUỖI COMBO, CHỈ DỪNG KHI BẤM STOP THÊM LẦN NỮA)
+-- TAB MARCO (1 THANH DỒN SKILL KEY, XÓA TỪNG CÁI & XÓA MACRO ĐÃ LƯU)
 -- ==========================================
 do
     Tabs.Macro:Section({ Title = "Quản lý Macro" })
@@ -3046,6 +2952,7 @@ do
                     Hold = s.Hold,
                     AimCamera = s.AimCamera,
                     JumpCount = s.JumpCount,
+                    Delay = s.Delay,
                     Enabled = s.Enabled ~= false,
                 })
             end
@@ -3057,7 +2964,6 @@ do
     local SkillListParagraph = nil
     local RemoveSkillDropdown = nil
     local DeleteMacroDropdown = nil
-    local SelectMacroDropdown = nil
 
     local function FormatSkillBarSummary()
         if #MacroStore.DraftSteps == 0 then
@@ -3068,13 +2974,14 @@ do
             local status = (s.Enabled == false) and "OFF" or "ON"
             local aimTxt = s.AimCamera and "Aim:ON" or "Aim:OFF"
             table.insert(lines, string.format(
-                "#%d | %s \"%s\" | Hold %.1fs | %s | Nhảy %d [%s]",
+                "#%d | %s \"%s\" | Hold %.1fs | %s | Nhảy %d | Trễ %.2fs [%s]",
                 i,
                 tostring(s.Weapon),
                 tostring(s.Key),
                 tonumber(s.Hold) or 0.1,
                 aimTxt,
                 tonumber(s.JumpCount) or 0,
+                tonumber(s.Delay) or 0,
                 status
             ))
         end
@@ -3201,6 +3108,7 @@ do
                     Hold = step.Hold,
                     AimCamera = step.AimCamera,
                     JumpCount = step.JumpCount,
+                    Delay = step.Delay,
                     Enabled = step.Enabled ~= false,
                 })
             end
@@ -3240,7 +3148,7 @@ do
 
             local wasRunning = MacroStore.IsRunning and (MacroStore.SelectedMacro == targetName)
             if wasRunning then
-                RequestStopCapriMacro()
+                StopCapriMacro()
             end
 
             MacroStore.SavedMacros[targetName] = nil
@@ -3344,7 +3252,7 @@ do
 
     Tabs.Macro:Slider({
         Title = "Thời gian hold (giây)",
-        Desc = "Thời gian giữ phím tối đa nếu chưa thấy thanh hồi chiêu chạy",
+        Desc = "Thời gian giữ phím khi dùng skill key",
         Value = { Min = 0.1, Max = 1.5, Default = MacroStore.Builder.Hold },
         Step = 0.1,
         IsTextbox = true,
@@ -3373,9 +3281,20 @@ do
         end,
     })
 
+    Tabs.Macro:Slider({
+        Title = "Độ trễ dùng chiêu (giây)",
+        Desc = "Thời gian chờ sau khi dùng xong skill này trước khi đổi sang skill kế tiếp",
+        Value = { Min = 0, Max = 3, Default = MacroStore.Builder.Delay },
+        Step = 0.05,
+        IsTextbox = true,
+        Callback = function(val)
+            MacroStore.Builder.Delay = math.clamp(math.floor((tonumber(val) or 0) * 100 + 0.5) / 100, 0, 3)
+        end,
+    })
+
     Tabs.Macro:Button({
         Title = "Tạo Skill Key",
-        Desc = "Dồn Skill Key vào thanh danh sách hiện tại (chuyển ngay khi thanh hồi chiêu chạy)",
+        Desc = "Dồn Skill Key vào thanh danh sách hiện tại (chạy tuần tự từng chiêu)",
         Callback = function()
             local step = {
                 Weapon = MacroStore.Builder.Weapon,
@@ -3383,6 +3302,7 @@ do
                 Hold = MacroStore.Builder.Hold,
                 AimCamera = MacroStore.Builder.AimCamera,
                 JumpCount = MacroStore.Builder.JumpCount,
+                Delay = MacroStore.Builder.Delay,
                 Enabled = true,
             }
             table.insert(MacroStore.DraftSteps, step)
@@ -3390,12 +3310,13 @@ do
             RefreshSkillBarUI()
 
             notifyCapri("Capri Macro", string.format(
-                "Đã thêm #%d: %s \"%s\" (Hold %.1fs, Nhảy %d)",
+                "Đã thêm #%d: %s \"%s\" (Hold %.1fs, Nhảy %d, Trễ %.2fs)",
                 #MacroStore.DraftSteps,
                 step.Weapon,
                 step.Key,
                 step.Hold,
-                step.JumpCount
+                step.JumpCount,
+                step.Delay
             ), 2.5)
         end,
     })
@@ -3406,11 +3327,51 @@ end
 -- ==========================================
 -- SIÊU BÁ KHÍ & NÚT TAB
 -- ==========================================
+local function isHoldingSword()
+    local char = LocalPlayer.Character
+    if not char then return false end
+    local tool = char:FindFirstChildOfClass("Tool")
+    if not tool then return false end
+    if tostring(tool.ToolTip or "") == "Sword" then
+        return true
+    end
+    local lowerName = string.lower(tostring(tool.Name or ""))
+    if lowerName:find("sword", 1, true) or lowerName:find("katana", 1, true) or lowerName:find("cutlass", 1, true) then
+        return true
+    end
+    return false
+end
+
+local function setHitboxSphere(hrp, sizeStuds, transparency)
+    if not hrp or not hrp:IsA("BasePart") then return end
+    hrp.Shape = Enum.PartType.Ball
+    hrp.Size = Vector3.new(sizeStuds, sizeStuds, sizeStuds)
+    hrp.Transparency = transparency
+    hrp.CanCollide = false
+end
+
+local function resetHitboxBlock(hrp)
+    if not hrp or not hrp:IsA("BasePart") then return end
+    hrp.Shape = Enum.PartType.Block
+    hrp.Size = Vector3.new(2, 2, 1)
+    hrp.Transparency = 1
+    hrp.CanCollide = false
+end
+
 uiControls.KA = Tabs.Super:Toggle({ Title = tr("KA"), Value = _G.KA, Callback = Bind("KA") })
 registerTranslatable({ ctrl = uiControls.KA, titleKey = "KA" })
 
 uiControls.SuperHB = Tabs.Super:Toggle({ Title = tr("SuperHB"), Value = _G.SuperHB, Callback = Bind("SuperHB") })
 registerTranslatable({ ctrl = uiControls.SuperHB, titleKey = "SuperHB" })
+
+uiControls.BuddyAim = Tabs.Super:Toggle({
+    Title = tr("BuddyAim"),
+    Value = _G.BuddyAim == true,
+    Callback = Bind("BuddyAim", function(v)
+        _G.BuddyAim = (v == true)
+    end),
+})
+registerTranslatable({ ctrl = uiControls.BuddyAim, titleKey = "BuddyAim" })
 
 uiControls.SilentAim_NPC = Tabs.Super:Toggle({ Title = tr("SilentAimNPC"), Value = _G.SilentAim_NPC, Callback = Bind("SilentAim_NPC") })
 registerTranslatable({ ctrl = uiControls.SilentAim_NPC, titleKey = "SilentAimNPC" })
@@ -3555,7 +3516,7 @@ uiControls.MacroButton_Active = Tabs.Utility:Toggle({
         local show = (v == true)
         MacroBtn.Visible = show
         if not show then
-            RequestStopCapriMacro()
+            StopCapriMacro()
         end
     end),
 })
@@ -4613,7 +4574,7 @@ RunService.RenderStepped:Connect(function()
         local plr = mdl and Players:GetPlayerFromCharacter(mdl)
         local hum = mdl and mdl:FindFirstChildOfClass("Humanoid")
         if plr and plr ~= LocalPlayer and hum and hum.Health > 0 then
-            local pred = curTarget.Position + ((curTarget.AssemblyLinearVelocity or curTarget.Velocity or Vector3.zero) * (_G.PredictionStrength or 0.165))
+            local pred = curTarget.Position + ((curTarget.AssemblyLinearVelocity or Vector3.zero) * (_G.PredictionStrength or 0.165))
             local sp, vis = Camera:WorldToViewportPoint(pred)
             if vis and SilentAimLine and SilentAimDot then
                 pcall(function()
@@ -4633,7 +4594,8 @@ RunService.RenderStepped:Connect(function()
         if SilentAimDot then pcall(function() SilentAimDot.Visible = false end) end
     end
 
-    -- Hitbox
+    -- Hitbox hình tròn (hỗ trợ HB, SuperHB và Buddy aim khi cầm Sword)
+    local buddyActive = (_G.BuddyAim == true) and isHoldingSword()
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LocalPlayer and p.Character then
             local hrp = p.Character:FindFirstChild("HumanoidRootPart")
@@ -4641,13 +4603,13 @@ RunService.RenderStepped:Connect(function()
                 local dMe = myRoot and (myRoot.Position - hrp.Position).Magnitude or 999
                 if _G.SuperHB and dMe <= (_G.RenderDist or 600) then
                     local sz = _G.TruckHBSize or 80
-                    hrp.Size = Vector3.new(sz, sz, sz); hrp.Transparency = 0.4; hrp.CanCollide = false
-                elseif _G.HB and dMe <= (_G.RenderDist or 600) then
+                    setHitboxSphere(hrp, sz, 0.4)
+                elseif (_G.HB or buddyActive) and dMe <= (_G.RenderDist or 600) then
                     local alpha = math.clamp((dMe - 4) / 26, 0, 1)
                     local sz = (_G.MinHBSize or 4) + ((_G.MaxHBSize or 40) - (_G.MinHBSize or 4)) * alpha
-                    hrp.Size = Vector3.new(sz, sz, sz); hrp.Transparency = 0.4; hrp.CanCollide = false
+                    setHitboxSphere(hrp, sz, 0.4)
                 else
-                    hrp.Size = Vector3.new(2, 2, 1); hrp.Transparency = 1; hrp.CanCollide = false
+                    resetHitboxBlock(hrp)
                 end
             end
         end
