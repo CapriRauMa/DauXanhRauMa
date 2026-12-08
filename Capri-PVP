@@ -185,6 +185,7 @@ local CapriI18n = {
         -- Siêu Bá Khí
         KA = "Kill Aura",
         SuperHB = "Hitbox xe tải",
+        TruckHBSize = "Kích thước Hitbox xe tải",
         BuddyAim = "Buddy aim",
         SilentAimNPC = "Aim ẩn NPC / Quái",
         FastAttackCommF = "Đánh nhanh (CommF)",
@@ -400,6 +401,7 @@ local CapriI18n = {
         -- Super Haki
         KA = "Kill Aura",
         SuperHB = "Truck Hitbox",
+        TruckHBSize = "Truck hitbox size",
         BuddyAim = "Buddy aim",
         SilentAimNPC = "Silent aim NPC / Mobs",
         FastAttackCommF = "Fast attack (CommF)",
@@ -2860,11 +2862,11 @@ do
         Step = 1,
         Value = {
             Min = 0,
-            Max = 1000,
-            Default = math.clamp(tonumber(_G.SilentAimPlayerRange) or 700, 0, 1000),
+            Max = 3000,
+            Default = math.clamp(tonumber(_G.SilentAimPlayerRange) or 700, 0, 3000),
         },
         Callback = Bind("SilentAimPlayerRange", function(v)
-            _G.SilentAimPlayerRange = math.clamp(tonumber(v) or 0, 0, 1000)
+            _G.SilentAimPlayerRange = math.clamp(tonumber(v) or 0, 0, 3000)
         end),
     })
     registerTranslatable({ ctrl = uiControls.SilentAimPlayerRange, titleKey = "SilentAimPlayerRange" })
@@ -3363,6 +3365,20 @@ registerTranslatable({ ctrl = uiControls.KA, titleKey = "KA" })
 
 uiControls.SuperHB = Tabs.Super:Toggle({ Title = tr("SuperHB"), Value = _G.SuperHB, Callback = Bind("SuperHB") })
 registerTranslatable({ ctrl = uiControls.SuperHB, titleKey = "SuperHB" })
+
+uiControls.TruckHBSize = Tabs.Super:Slider({
+    Title = tr("TruckHBSize"),
+    Step = 1,
+    Value = {
+        Min = 10,
+        Max = 300,
+        Default = math.clamp(tonumber(_G.TruckHBSize) or 80, 10, 300),
+    },
+    Callback = Bind("TruckHBSize", function(v)
+        _G.TruckHBSize = math.clamp(tonumber(v) or 80, 10, 300)
+    end),
+})
+registerTranslatable({ ctrl = uiControls.TruckHBSize, titleKey = "TruckHBSize" })
 
 uiControls.BuddyAim = Tabs.Super:Toggle({
     Title = tr("BuddyAim"),
@@ -4430,7 +4446,7 @@ task.spawn(function()
         local best, shortest = nil, use360 and (_G.MaxDist or 700) or circleRadius
         local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
         if root then
-            local playerAimRange = math.clamp(tonumber(_G.SilentAimPlayerRange) or 700, 0, 1000)
+            local playerAimRange = math.clamp(tonumber(_G.SilentAimPlayerRange) or 700, 0, 3000)
 
             if _G.AimSelectedPlayer_Active then
                 best = getSelectedPlayerTargetPart(root, playerAimRange)
@@ -4574,7 +4590,7 @@ RunService.RenderStepped:Connect(function()
         local plr = mdl and Players:GetPlayerFromCharacter(mdl)
         local hum = mdl and mdl:FindFirstChildOfClass("Humanoid")
         if plr and plr ~= LocalPlayer and hum and hum.Health > 0 then
-            local pred = curTarget.Position + ((curTarget.AssemblyLinearVelocity or Vector3.zero) * (_G.PredictionStrength or 0.165))
+            local pred = curTarget.Position + ((curTarget.AssemblyLinearVelocity or curTarget.Velocity or Vector3.zero) * (_G.PredictionStrength or 0.165))
             local sp, vis = Camera:WorldToViewportPoint(pred)
             if vis and SilentAimLine and SilentAimDot then
                 pcall(function()
@@ -4602,7 +4618,7 @@ RunService.RenderStepped:Connect(function()
             if hrp then
                 local dMe = myRoot and (myRoot.Position - hrp.Position).Magnitude or 999
                 if _G.SuperHB and dMe <= (_G.RenderDist or 600) then
-                    local sz = _G.TruckHBSize or 80
+                    local sz = math.clamp(tonumber(_G.TruckHBSize) or 80, 10, 300)
                     setHitboxSphere(hrp, sz, 0.4)
                 elseif (_G.HB or buddyActive) and dMe <= (_G.RenderDist or 600) then
                     local alpha = math.clamp((dMe - 4) / 26, 0, 1)
